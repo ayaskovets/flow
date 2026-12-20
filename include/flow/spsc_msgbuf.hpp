@@ -12,6 +12,7 @@
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/throw.hpp>
 
 #include "noop_wait_policy.hpp"
 #include "wait_policy.hpp"
@@ -73,7 +74,7 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         writer_{.capacity{capacity},
                 .ring_buffer = [&] -> std::byte * {
                   if (!valid(capacity)) {
-                    throw std::invalid_argument(
+                    swiss::throw_or_abort<std::invalid_argument>(
                         "spsc_msgbuf::spsc_msgbuf(): invalid capacity");
                   }
                   return std::allocator_traits<allocator_type>::allocate(

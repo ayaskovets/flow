@@ -12,6 +12,7 @@
 #include <swiss/manual_lifetime.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/throw.hpp>
 
 #include "backoff_policy.hpp"
 #include "noop_backoff_policy.hpp"
@@ -102,7 +103,7 @@ class mpmc_queue : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> aligned_entry_type * {
           if (!valid(capacity)) {
-            throw std::invalid_argument(
+            swiss::throw_or_abort<std::invalid_argument>(
                 "mpmc_queue::mpmc_queue(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,

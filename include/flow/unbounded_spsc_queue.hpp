@@ -6,6 +6,7 @@
 #include <new>
 #include <stdexcept>
 #include <stop_token>
+#include <utility>
 
 #include <swiss/aligned.hpp>
 #include <swiss/dynamic_extent.hpp>
@@ -15,6 +16,7 @@
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
 #include <swiss/scope_exit.hpp>
+#include <swiss/throw.hpp>
 
 #include "noop_wait_policy.hpp"
 #include "wait_policy.hpp"
@@ -157,7 +159,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
         writer_{.chunk_capacity{chunk_capacity}},
         reader_{.chunk_capacity = writer_.chunk_capacity} {
     if (!valid(chunk_capacity)) {
-      throw std::invalid_argument(
+      swiss::throw_or_abort<std::invalid_argument>(
           "unbounded_spsc_queue::unbounded_spsc_queue(): invalid "
           "chunk capacity");
     }
@@ -389,7 +391,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   constexpr auto try_push(Callback && callback) -> bool {
     index_type const push_to = writer_.index.load(std::memory_order::relaxed);
 
-    aligned_entry_type * const next = [&]() -> aligned_entry_type * {
+    aligned_entry_type * next = [&]() -> aligned_entry_type * {
       if (!last(*writer_.chunk_capacity, push_to)) {
         return nullptr;
       }
@@ -401,22 +403,21 @@ class unbounded_spsc_queue : public swiss::non_copyable,
       return allocate_chunk();
     }();
 
-    try {
-      std::invoke(std::forward<Callback>(callback),
-                  at(writer_.chunk, *writer_.chunk_capacity, push_to));
-    } catch (...) {
+    swiss::scope_exit const rollback([&]() noexcept -> auto {
       if (next) {
         write_tail(next, *writer_.chunk_capacity,
                    chunk_tail{.next = writer_.freelist});
         writer_.freelist = next;
       }
-      throw;
-    }
+    });
+
+    std::invoke(std::forward<Callback>(callback),
+                at(writer_.chunk, *writer_.chunk_capacity, push_to));
 
     if (next) {
       write_tail(writer_.chunk, *writer_.chunk_capacity,
                  chunk_tail{.next = next});
-      writer_.chunk = next;
+      writer_.chunk = std::exchange(next, nullptr);
     }
 
     writer_.index.store(push_to + 1, std::memory_order::release);

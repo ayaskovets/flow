@@ -7,6 +7,7 @@
 #include <swiss/ebo.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/scope_exit.hpp>
+#include <swiss/throw.hpp>
 
 namespace flow {
 
@@ -54,7 +55,7 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> pointer {
           if (!valid(capacity)) {
-            throw std::invalid_argument(
+            swiss::throw_or_abort<std::invalid_argument>(
                 "unsafe_queue::unsafe_queue(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,
@@ -219,7 +220,7 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     requires(is_callback<Callback>)
   constexpr void push(Callback && callback) {
     if (!try_push(std::forward<Callback>(callback))) {
-      throw std::runtime_error("unsafe_queue::push(): full");
+      swiss::throw_or_abort<std::runtime_error>("unsafe_queue::push(): full");
     }
   }
 
@@ -227,7 +228,7 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     requires(is_callback<Callback>)
   constexpr void pop(Callback && callback) {
     if (!try_pop(std::forward<Callback>(callback))) {
-      throw std::runtime_error("unsafe_queue::pop(): empty");
+      swiss::throw_or_abort<std::runtime_error>("unsafe_queue::pop(): empty");
     }
   }
 };

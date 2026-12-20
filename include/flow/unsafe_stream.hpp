@@ -11,6 +11,7 @@
 #include <swiss/functional.hpp>
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
+#include <swiss/throw.hpp>
 
 namespace flow {
 
@@ -68,7 +69,7 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> std::byte * {
           if (!valid(capacity)) {
-            throw std::invalid_argument(
+            swiss::throw_or_abort<std::invalid_argument>(
                 "unsafe_stream::unsafe_stream(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,
@@ -153,7 +154,8 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     requires(is_void_callback<Callback>)
   constexpr void push(std::size_t exact_size, Callback && callback) {
     if (exact_size > std::min(free(), *capacity_)) {
-      throw std::runtime_error("unsafe_stream::push(): not enough space");
+      swiss::throw_or_abort<std::runtime_error>(
+          "unsafe_stream::push(): not enough space");
     }
     std::ignore = try_push(std::forward<Callback>(callback), exact_size);
   }
@@ -162,7 +164,8 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
   constexpr void pop(std::size_t exact_size, Callback && callback) {
     if (exact_size > size()) {
-      throw std::runtime_error("unsafe_stream::pop(): not enough data");
+      swiss::throw_or_abort<std::runtime_error>(
+          "unsafe_stream::pop(): not enough data");
     }
     std::ignore = try_pop(std::forward<Callback>(callback), exact_size);
   }

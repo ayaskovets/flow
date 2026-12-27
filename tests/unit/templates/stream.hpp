@@ -100,9 +100,10 @@ constexpr void blocking_smoke() {
 }
 
 template <typename Stream>
+constexpr void mixed_smoke()
   requires(flow::concepts::blocking_stream<Stream> &&
            flow::concepts::nonblocking_stream<Stream>)
-constexpr void mixed_smoke() {
+{
   constexpr std::size_t kCapacity = 8;
 
   std::array<std::byte, 2> bytes{};
@@ -164,9 +165,10 @@ constexpr void blocking_push() {
 }
 
 template <typename Stream>
+constexpr void blocking_pop()
   requires(flow::concepts::blocking_stream<Stream> &&
            flow::concepts::nonblocking_stream<Stream>)
-constexpr void blocking_pop() {
+{
   constexpr std::size_t kCapacity = 2;
 
   Stream stream(kCapacity);

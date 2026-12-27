@@ -31,6 +31,9 @@ template <std::unsigned_integral Index     = std::size_t,
           concepts::wait_policy WaitPolicy = wait_policies::noop_wait_policy>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename T>
   static constexpr bool is_callback = std::invocable<T, std::span<std::byte>>;
@@ -39,11 +42,17 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   static constexpr bool is_nothrow_callback =
       std::is_nothrow_invocable_v<T, std::span<std::byte>>;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using index_type       = Index;
   using allocator_type   = Allocator;
   using wait_policy_type = WaitPolicy;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
@@ -51,6 +60,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         capacity, static_cast<index_type>(header_size() - 1));
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr spsc_msgbuf(
       allocator_type allocator     = allocator_type(),
@@ -88,11 +100,15 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         allocator_, reader_.ring_buffer, *reader_.capacity);
   }
 
+  /**
+   * @section Nonblocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_push(std::size_t _msg_size, Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) -> bool {
+      is_nothrow_callback<Callback>) -> bool
+    requires(is_callback<Callback>)
+  {
     if (!fits(*writer_.capacity, _msg_size)) {
       return false;
     }
@@ -156,8 +172,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
+  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t {
+  {
     index_type const _pop_from = reader_.index.load(std::memory_order::relaxed);
 
     if (empty(reader_.cache, _pop_from)) {
@@ -195,12 +212,16 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Cancellable blocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto push(
       std::stop_token const & stop_token, std::size_t msg_size,
-      Callback && callback) noexcept(is_nothrow_callback<Callback>) -> bool {
+      Callback && callback) noexcept(is_nothrow_callback<Callback>) -> bool
+    requires(is_callback<Callback>)
+  {
     if (!fits(*writer_.capacity, msg_size)) {
       return false;
     }
@@ -217,9 +238,10 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto pop(std::stop_token const & stop_token,
-                     Callback && callback) noexcept -> bool {
+                     Callback && callback) noexcept -> bool
+    requires(is_nothrow_callback<Callback>)
+  {
     while (!stop_token.stop_requested()) {
       if (try_pop(std::forward<Callback>(callback)) != 0) {
         return true;
@@ -231,17 +253,22 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return false;
   }
 
+  /**
+   * @section Blocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr void push(std::size_t msg_size, Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) {
+      is_nothrow_callback<Callback>)
+    requires(is_callback<Callback>)
+  {
     push(std::stop_token{}, msg_size, std::forward<Callback>(callback));
   }
 
   template <typename Callback>
+  constexpr auto pop(Callback && callback) noexcept -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto pop(Callback && callback) noexcept -> std::size_t {
+  {
     std::size_t msg_size{};
     pop(std::stop_token{}, [&](std::span<std::byte> chunk) noexcept -> void {
       msg_size = chunk.size();
@@ -250,6 +277,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   constexpr auto try_push(std::span<std::byte const> msg) noexcept -> bool {
     return try_push(msg.size(),
@@ -269,6 +299,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Cancellable blocking public interface
+   */
  public:
   constexpr auto push(std::stop_token const & stop_token,
                       std::span<std::byte const> msg) noexcept -> bool {
@@ -289,6 +322,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   constexpr void push(std::span<std::byte const> msg) noexcept {
     push(std::stop_token{}, std::move(msg));
@@ -305,6 +341,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] static constexpr auto header_size() noexcept -> std::size_t {
     return sizeof(index_type);
@@ -336,6 +375,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
   struct alignas(std::hardware_destructive_interference_size) CacheLine final {
@@ -355,6 +397,9 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   CacheLine writer_;
   CacheLine reader_;
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto fits(index_type capacity,
                                     std::size_t bytes) const noexcept -> bool {

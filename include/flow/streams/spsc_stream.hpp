@@ -35,6 +35,9 @@ template <std::unsigned_integral Index     = std::size_t,
           concepts::wait_policy WaitPolicy = wait_policies::noop_wait_policy>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename T>
   static constexpr bool is_callback =
@@ -49,17 +52,26 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
       std::is_nothrow_invocable_v<T, std::span<std::byte>,
                                   std::span<std::byte>>;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using index_type       = Index;
   using allocator_type   = Allocator;
   using wait_policy_type = WaitPolicy;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
     return swiss::is_power_of_two(capacity);
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr spsc_stream(
       allocator_type allocator     = allocator_type(),
@@ -97,14 +109,18 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
         allocator_, reader_.ring_buffer, *reader_.capacity);
   }
 
+  /**
+   * @section Nonblocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_push(
       Callback && callback,
       std::size_t _max_size = std::numeric_limits<
           std::size_t>::max()) noexcept(is_nothrow_callback<Callback>)
-      -> std::size_t {
+      -> std::size_t
+    requires(is_callback<Callback>)
+  {
     index_type const push_to = writer_.index.load(std::memory_order::relaxed);
 
     index_type const total = [&] noexcept -> index_type {
@@ -147,11 +163,12 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto try_pop(
       Callback && callback,
       std::size_t _max_size = std::numeric_limits<std::size_t>::max()) noexcept
-      -> std::size_t {
+      -> std::size_t
+    requires(is_nothrow_callback<Callback>)
+  {
     index_type const pop_from = reader_.index.load(std::memory_order::relaxed);
 
     index_type const total = [&] noexcept -> index_type {
@@ -192,12 +209,16 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
     return callback_total;
   }
 
+  /**
+   * @section Cancellable blocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_void_callback<Callback>)
   constexpr auto push(
       std::stop_token const & stop_token, std::size_t _exact_size,
-      Callback && callback) noexcept(is_nothrow_callback<Callback>) -> bool {
+      Callback && callback) noexcept(is_nothrow_callback<Callback>) -> bool
+    requires(is_void_callback<Callback>)
+  {
     if (!fits(*writer_.capacity, _exact_size)) {
       return false;
     }
@@ -225,10 +246,11 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
   constexpr auto pop(std::stop_token const & stop_token,
                      std::size_t _exact_size, Callback && callback) noexcept
-      -> bool {
+      -> bool
+    requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
+  {
     if (!fits(*reader_.capacity, _exact_size)) {
       return false;
     }
@@ -255,20 +277,28 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
     return false;
   }
 
+  /**
+   * @section Blocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_void_callback<Callback>)
   constexpr void push(std::size_t exact_size, Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) {
+      is_nothrow_callback<Callback>)
+    requires(is_void_callback<Callback>)
+  {
     push(std::stop_token{}, exact_size, std::forward<Callback>(callback));
   }
 
   template <typename Callback>
+  constexpr void pop(std::size_t exact_size, Callback && callback) noexcept
     requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
-  constexpr void pop(std::size_t exact_size, Callback && callback) noexcept {
+  {
     pop(std::stop_token{}, exact_size, std::forward<Callback>(callback));
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   [[nodiscard]] constexpr auto try_push(
       std::span<std::byte const> bytes) noexcept -> std::size_t {
@@ -294,6 +324,9 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
         bytes.size());
   }
 
+  /**
+   * @section Cancellable blocking public interface
+   */
  public:
   constexpr auto push(std::stop_token const & stop_token,
                       std::span<std::byte const> bytes) noexcept -> bool {
@@ -318,6 +351,9 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
                });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   constexpr void push(std::span<std::byte const> bytes) noexcept {
     push(std::stop_token{}, bytes);
@@ -327,6 +363,9 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
     pop(std::stop_token{}, bytes);
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] constexpr auto capacity() const noexcept -> std::size_t {
     return *reader_.capacity;
@@ -358,6 +397,9 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
   struct alignas(std::hardware_destructive_interference_size) CacheLine final {
@@ -377,6 +419,9 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
   CacheLine writer_;
   CacheLine reader_;
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto fits(index_type capacity,
                                     std::size_t bytes) const noexcept -> bool {

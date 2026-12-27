@@ -28,6 +28,9 @@ template <std::unsigned_integral Index = std::size_t,
           typename Allocator           = std::allocator<std::byte>>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename T>
   static constexpr bool is_callback =
@@ -42,16 +45,25 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
       std::is_nothrow_invocable_v<T, std::span<std::byte>,
                                   std::span<std::byte>>;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using index_type     = Index;
   using allocator_type = Allocator;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
     return capacity > 0;
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr unsafe_stream(allocator_type allocator = allocator_type())
     requires(Capacity != swiss::kDynamicExtent<index_type>)
@@ -81,14 +93,18 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
                                                       *capacity_);
   }
 
+  /**
+   * @section Nonblocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_push(
       Callback && callback,
       std::size_t _max_size = std::numeric_limits<
           std::size_t>::max()) noexcept(is_nothrow_callback<Callback>)
-      -> std::size_t {
+      -> std::size_t
+    requires(is_callback<Callback>)
+  {
     index_type const max_size =
         std::min(swiss::bound<index_type>(_max_size), free());
     if (max_size == 0) {
@@ -117,11 +133,12 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto try_pop(
       Callback && callback,
       std::size_t _max_size = std::numeric_limits<std::size_t>::max()) noexcept
-      -> std::size_t {
+      -> std::size_t
+    requires(is_nothrow_callback<Callback>)
+  {
     index_type const max_size =
         std::min(swiss::bound<index_type>(_max_size), size_);
     if (max_size == 0) {
@@ -149,10 +166,14 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     return bytes_popped;
   }
 
+  /**
+   * @section Blocking callback-based public interface
+   */
  public:
   template <typename Callback>
+  constexpr void push(std::size_t exact_size, Callback && callback)
     requires(is_void_callback<Callback>)
-  constexpr void push(std::size_t exact_size, Callback && callback) {
+  {
     if (exact_size > std::min(free(), *capacity_)) {
       swiss::throw_or_abort<std::runtime_error>(
           "unsafe_stream::push(): not enough space");
@@ -161,8 +182,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
+  constexpr void pop(std::size_t exact_size, Callback && callback)
     requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
-  constexpr void pop(std::size_t exact_size, Callback && callback) {
+  {
     if (exact_size > size()) {
       swiss::throw_or_abort<std::runtime_error>(
           "unsafe_stream::pop(): not enough data");
@@ -170,6 +192,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     std::ignore = try_pop(std::forward<Callback>(callback), exact_size);
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   [[nodiscard]] constexpr auto try_push(
       std::span<std::byte const> bytes) noexcept -> std::size_t {
@@ -195,6 +220,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
         bytes.size());
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   constexpr void push(std::span<std::byte const> bytes) {
     push(bytes.size(),
@@ -216,6 +244,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
         });
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] constexpr auto capacity() const noexcept -> std::size_t {
     return *capacity_;
@@ -241,6 +272,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   [[no_unique_address]] allocator_type allocator_;
 
@@ -254,6 +288,9 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
   std::byte * const ring_buffer_;
   // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto next(index_type index,
                                     index_type bytes) const noexcept

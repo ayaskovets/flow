@@ -25,8 +25,9 @@ constexpr void minimal_capacity(std::size_t capacity) {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void size_capacity()
   requires(Msgbuf::header_size() == 8)
-constexpr void size_capacity() {
+{
   constexpr std::size_t kCapacity = 32;
 
   std::vector<std::byte> msg(8);
@@ -58,8 +59,9 @@ constexpr void size_capacity() {
 }
 
 template <flow::concepts::nonblocking_msgbuf Msgbuf>
+constexpr void nonblocking_smoke()
   requires(Msgbuf::header_size() == 8)
-constexpr void nonblocking_smoke() {
+{
   constexpr std::size_t kCapacity = 64;
 
   std::vector<std::byte> msg(16);
@@ -93,8 +95,9 @@ constexpr void nonblocking_smoke() {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void blocking_smoke()
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking_smoke() {
+{
   constexpr std::size_t kCapacity = 64;
 
   std::vector<std::byte> msg(16);
@@ -123,10 +126,11 @@ constexpr void blocking_smoke() {
 }
 
 template <typename Msgbuf>
+constexpr void mixed_smoke()
   requires(flow::concepts::blocking_msgbuf<Msgbuf> &&
            flow::concepts::nonblocking_msgbuf<Msgbuf> &&
            Msgbuf::header_size() == 8)
-constexpr void mixed_smoke() {
+{
   constexpr std::size_t kCapacity = 64;
 
   std::vector<std::byte> msg(8);
@@ -166,8 +170,9 @@ constexpr void mixed_smoke() {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void blocking_push()
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking_push() {
+{
   constexpr std::size_t kCapacity = 16;
 
   Msgbuf msgbuf(kCapacity);
@@ -189,10 +194,11 @@ constexpr void blocking_push() {
 }
 
 template <typename Msgbuf>
+constexpr void blocking_pop()
   requires(flow::concepts::blocking_msgbuf<Msgbuf> &&
            flow::concepts::nonblocking_msgbuf<Msgbuf> &&
            Msgbuf::header_size() == 8)
-constexpr void blocking_pop() {
+{
   constexpr std::size_t kCapacity = 16;
 
   Msgbuf msgbuf(kCapacity);
@@ -207,8 +213,9 @@ constexpr void blocking_pop() {
 }
 
 template <flow::concepts::cancellable_blocking_msgbuf Msgbuf>
+constexpr void stop_token_noop()
   requires(Msgbuf::header_size() == 8)
-constexpr void stop_token_noop() {
+{
   constexpr std::size_t kCapacity = 32;
 
   std::array<std::byte, 1> msg{};
@@ -230,8 +237,9 @@ constexpr void stop_token_noop() {
 }
 
 template <flow::concepts::cancellable_blocking_msgbuf Msgbuf>
+constexpr void blocking_push_stop_token()
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking_push_stop_token() {
+{
   constexpr std::size_t kCapacity = 16;
 
   Msgbuf msgbuf(kCapacity);
@@ -244,8 +252,9 @@ constexpr void blocking_push_stop_token() {
 }
 
 template <flow::concepts::cancellable_blocking_msgbuf Msgbuf>
+constexpr void blocking_pop_stop_token()
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking_pop_stop_token() {
+{
   constexpr std::size_t kCapacity = 16;
 
   std::array<std::byte, 2> msg{};
@@ -260,8 +269,9 @@ constexpr void blocking_pop_stop_token() {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void allocator()
   requires(Msgbuf::header_size() == 8)
-constexpr void allocator() {
+{
   constexpr std::size_t kCapacity = 16;
 
   swiss::leak_detector_allocator<typename Msgbuf::allocator_type::value_type,
@@ -278,8 +288,9 @@ constexpr void allocator() {
 }
 
 template <flow::concepts::nonblocking_msgbuf Msgbuf>
+constexpr void nonblocking(auto const & param)
   requires(Msgbuf::header_size() == 8)
-constexpr void nonblocking(auto const & param) {
+{
   auto const & [msg_count, msgbuf_capacity, producers, consumers] = param;
 
   std::size_t const msg_size = std::max<std::size_t>(1, msgbuf_capacity / 7);
@@ -340,8 +351,9 @@ constexpr void nonblocking(auto const & param) {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void blocking(auto const & param)
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking(auto const & param) {
+{
   auto const & [msg_count, msgbuf_capacity, producers, consumers] = param;
 
   std::size_t const msg_size = std::max<std::size_t>(1, msgbuf_capacity / 7);
@@ -400,8 +412,9 @@ constexpr void blocking(auto const & param) {
 }
 
 template <flow::concepts::nonblocking_msgbuf Msgbuf>
+constexpr void rollover()
   requires(std::is_same_v<typename Msgbuf::index_type, std::uint8_t>)
-constexpr void rollover() {
+{
   constexpr std::size_t kCapacity = 32;
   constexpr std::size_t kRepeats  = 3;
 
@@ -419,8 +432,9 @@ constexpr void rollover() {
 }
 
 template <flow::concepts::nonblocking_msgbuf Msgbuf>
+constexpr void nonblocking_callback()
   requires(Msgbuf::header_size() == 8)
-constexpr void nonblocking_callback() {
+{
   constexpr std::size_t kCapacity = 32;
 
   Msgbuf msgbuf(kCapacity);
@@ -460,8 +474,9 @@ constexpr void nonblocking_callback() {
 }
 
 template <flow::concepts::blocking_msgbuf Msgbuf>
+constexpr void blocking_callback()
   requires(Msgbuf::header_size() == 8)
-constexpr void blocking_callback() {
+{
   constexpr std::size_t kCapacity = 32;
 
   Msgbuf msgbuf(kCapacity);
@@ -499,8 +514,9 @@ constexpr void blocking_callback() {
 }
 
 template <flow::concepts::nonblocking_msgbuf Msgbuf>
+constexpr void padding()
   requires(Msgbuf::header_size() == 8)
-constexpr void padding() {
+{
   constexpr std::size_t kCapacity = 64;
 
   Msgbuf msgbuf(kCapacity);
@@ -551,10 +567,11 @@ constexpr void padding() {
 }
 
 template <typename Msgbuf>
+constexpr void exception_callback()
   requires(flow::concepts::blocking_msgbuf<Msgbuf> &&
            flow::concepts::nonblocking_msgbuf<Msgbuf> &&
            Msgbuf::header_size() == 8)
-constexpr void exception_callback() {
+{
   constexpr std::size_t kCapacity = 32;
 
   Msgbuf msgbuf(kCapacity);

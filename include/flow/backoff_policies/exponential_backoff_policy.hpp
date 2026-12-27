@@ -9,7 +9,8 @@
 namespace flow::backoff_policies {
 
 /**
- * @brief Exponential backoff policy with random jitter
+ * @brief Exponential backoff policy that does a yield every N spins. N gets
+ * gradually reduced from MaxSpins to MinSpins
  */
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-magic-numbers)
 template <std::uint16_t MaxSpins = 128, std::uint16_t MinSpins = 8>
@@ -24,7 +25,7 @@ struct exponential_backoff_policy {
     return {.max_spins = MaxSpins, .spins = 0};
   }
 
-  static constexpr void backoff(struct token_type & token) noexcept {
+  static constexpr void backoff(token_type & token) noexcept {
     if (token.spins < token.max_spins) [[likely]] {
       swiss::cpu_relax();
     } else if (token.spins == token.max_spins) {

@@ -6,6 +6,7 @@
 #include <new>
 #include <stdexcept>
 #include <stop_token>
+#include <type_traits>
 #include <utility>
 
 #include <swiss/aligned.hpp>
@@ -30,7 +31,7 @@ namespace flow::queues {
  * @note ChunkCapacity must be a power of 2 for efficient division
  * @warning Inserting more elements than the Index allows is UB
  */
-template <typename Value, std::unsigned_integral Index = std::size_t,
+template <std::destructible Value, std::unsigned_integral Index = std::size_t,
           // NOLINTNEXTLINE(cppcoreguidelines-avoid-magic-numbers)
           Index ChunkCapacity = swiss::kDynamicExtent<Index>,
           Index Alignment     = alignof(swiss::manual_lifetime<Value>),
@@ -39,6 +40,9 @@ template <typename Value, std::unsigned_integral Index = std::size_t,
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class unbounded_spsc_queue : public swiss::non_copyable,
                              public swiss::non_movable {
+  /**
+   * @section Private type aliases
+   */
  private:
   using entry_type         = swiss::manual_lifetime<Value>;
   using aligned_entry_type = swiss::aligned<entry_type, Alignment>;
@@ -54,6 +58,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   static constexpr Index kAlignedChunkTailEntries =
       swiss::align_up(sizeof(chunk_tail), Alignment) / Alignment;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using value_type      = Value;
   using reference       = Value &;
@@ -65,6 +72,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
        Allocator>::template rebind_alloc<aligned_entry_type>;
   using wait_policy_type = WaitPolicy;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type size) noexcept -> bool {
     return swiss::is_power_of_two(size);
@@ -136,6 +146,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
         head, chunk, std::memory_order::release, std::memory_order::relaxed));
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr unbounded_spsc_queue(
       allocator_type allocator     = allocator_type(),
@@ -174,12 +187,17 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     deallocate_chain(shared_.freelist.load(std::memory_order::relaxed));
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   template <typename... Args>
+  constexpr auto try_emplace(Args &&... args) -> bool
     requires(std::constructible_from<value_type, Args...>)
-  constexpr auto try_emplace(Args &&... args) -> bool {
+  {
     return try_push([&](pointer front) -> void {
-      std::construct_at(front, std::forward<Args>(args)...);
+      std::allocator_traits<allocator_type>::construct(
+          allocator_, front, std::forward<Args>(args)...);
     });
   }
 
@@ -191,24 +209,30 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     return try_emplace(std::move(value));
   }
 
-  constexpr auto try_pop(auto & value) noexcept -> bool
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
-             std::is_nothrow_destructible_v<value_type>)
+  template <typename Arg>
+  constexpr auto try_pop(Arg & value) noexcept -> bool
+    requires(std::is_nothrow_assignable_v<Arg &, value_type>)
   {
     return try_pop([&](pointer front) noexcept -> void {
-      swiss::scope_exit const scope_exit(
-          [&] noexcept -> void { std::destroy_at(front); });
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
+        std::allocator_traits<allocator_type>::destroy(allocator_, front);
+      });
       value = std::move(*front);
     });
   }
 
+  /**
+   * @section Cancellable blocking public interface
+   */
  public:
   template <typename... Args>
-    requires(std::constructible_from<value_type, Args...>)
   constexpr auto emplace(std::stop_token const & stop_token, Args &&... args)
-      -> bool {
+      -> bool
+    requires(std::constructible_from<value_type, Args...>)
+  {
     return push(stop_token, [&](pointer front) -> void {
-      std::construct_at(front, std::forward<Args>(args)...);
+      std::allocator_traits<allocator_type>::construct(
+          allocator_, front, std::forward<Args>(args)...);
     });
   }
 
@@ -222,22 +246,27 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     return emplace(stop_token, std::move(value));
   }
 
-  constexpr auto pop(std::stop_token const & stop_token, auto & value) noexcept
+  template <typename Arg>
+  constexpr auto pop(std::stop_token const & stop_token, Arg & value) noexcept
       -> bool
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
-             std::is_nothrow_destructible_v<value_type>)
+    requires(std::is_nothrow_assignable_v<Arg &, value_type>)
   {
     return pop(stop_token, [&](pointer front) noexcept -> void {
-      swiss::scope_exit const scope_exit(
-          [&] noexcept -> void { std::destroy_at(front); });
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
+        std::allocator_traits<allocator_type>::destroy(allocator_, front);
+      });
       value = std::move(*front);
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   template <typename... Args>
+  constexpr void emplace(Args &&... args)
     requires(std::constructible_from<value_type, Args...>)
-  constexpr void emplace(Args &&... args) {
+  {
     emplace(std::stop_token{}, std::forward<Args>(args)...);
   }
 
@@ -249,13 +278,16 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     emplace(std::stop_token{}, std::move(value));
   }
 
-  constexpr void pop(auto & value) noexcept
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
-             std::is_nothrow_destructible_v<value_type>)
+  template <typename Arg>
+  constexpr void pop(Arg & value) noexcept
+    requires(std::is_nothrow_assignable_v<Arg &, value_type>)
   {
     pop(std::stop_token{}, value);
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] constexpr auto capacity() const noexcept -> std::size_t {
     return *reader_.chunk_capacity *
@@ -278,8 +310,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   }
 
   constexpr void clear() noexcept {
-    while (try_pop(
-        [](pointer front) noexcept -> void { std::destroy_at(front); })) {
+    while (try_pop([&](pointer front) noexcept -> void {
+      std::allocator_traits<allocator_type>::destroy(allocator_, front);
+    })) {
     }
   }
 
@@ -301,6 +334,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     return wait_policy_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   struct alignas(std::hardware_destructive_interference_size) CacheLine final {
     std::atomic<index_type> index = 0;
@@ -327,6 +363,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   CacheLine reader_;
   SharedCacheLine shared_;
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto read_tail(aligned_entry_type * chunk,
                                          index_type capacity) const noexcept
@@ -377,6 +416,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     return &***aligned_at(chunk, capacity, index);
   }
 
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename Callback>
   static constexpr bool is_callback = std::invocable<Callback, Value *>;
@@ -385,10 +427,14 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   static constexpr bool is_nothrow_callback =
       std::is_nothrow_invocable_v<Callback, Value *>;
 
+  /**
+   * @section Private callback-based implementation
+   */
  private:
   template <typename Callback>
+  constexpr auto try_push(Callback && callback) -> bool
     requires(is_callback<Callback>)
-  constexpr auto try_push(Callback && callback) -> bool {
+  {
     index_type const push_to = writer_.index.load(std::memory_order::relaxed);
 
     aligned_entry_type * next = [&] -> aligned_entry_type * {
@@ -428,8 +474,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   }
 
   template <typename Callback>
+  constexpr auto try_pop(Callback && callback) noexcept -> bool
     requires(is_nothrow_callback<Callback>)
-  constexpr auto try_pop(Callback && callback) noexcept -> bool {
+  {
     index_type const pop_from = reader_.index.load(std::memory_order::relaxed);
 
     if (empty(reader_.cache, pop_from)) {
@@ -458,9 +505,10 @@ class unbounded_spsc_queue : public swiss::non_copyable,
 
  private:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto push(std::stop_token const & stop_token, Callback && callback)
-      -> bool {
+      -> bool
+    requires(is_callback<Callback>)
+  {
     if (stop_token.stop_requested()) {
       return false;
     }
@@ -469,9 +517,10 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   }
 
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto pop(std::stop_token const & stop_token,
-                     Callback && callback) noexcept -> bool {
+                     Callback && callback) noexcept -> bool
+    requires(is_nothrow_callback<Callback>)
+  {
     index_type const pop_from = reader_.index.load(std::memory_order::relaxed);
 
     while (!stop_token.stop_requested()) {

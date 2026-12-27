@@ -5,6 +5,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <stop_token>
+#include <type_traits>
 
 #include <swiss/aligned.hpp>
 #include <swiss/dynamic_extent.hpp>
@@ -25,19 +26,24 @@ namespace flow::queues {
  * @warning Uses standard locking privitives (i.e. std::mutex and
  * std::condition_variable) and thus not safe to use in any coroutine
  * environment
- * @note Not noexcept because mutex lock can throw
  */
-template <typename Value, std::unsigned_integral Index = std::size_t,
+template <std::destructible Value, std::unsigned_integral Index = std::size_t,
           Index Capacity     = swiss::kDynamicExtent<Index>,
           Index Alignment    = alignof(swiss::manual_lifetime<Value>),
           typename Allocator = std::allocator<Value>>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class locked_ring_buffer : public swiss::non_copyable,
                            public swiss::non_movable {
+  /**
+   * @section Private type aliases
+   */
  private:
   using entry_type         = swiss::manual_lifetime<Value>;
   using aligned_entry_type = swiss::aligned<entry_type, Alignment>;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using value_type      = Value;
   using reference       = Value &;
@@ -48,6 +54,9 @@ class locked_ring_buffer : public swiss::non_copyable,
   using allocator_type  = std::allocator_traits<
        Allocator>::template rebind_alloc<aligned_entry_type>;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
@@ -68,6 +77,9 @@ class locked_ring_buffer : public swiss::non_copyable,
     }
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr locked_ring_buffer(
       allocator_type allocator = allocator_type())
@@ -103,12 +115,17 @@ class locked_ring_buffer : public swiss::non_copyable,
                                                       *capacity_);
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   template <typename... Args>
+  constexpr auto try_emplace(Args &&... args) -> bool
     requires(std::constructible_from<value_type, Args...>)
-  constexpr auto try_emplace(Args &&... args) -> bool {
+  {
     return try_push([&](pointer front) -> void {
-      std::construct_at(front, std::forward<Args>(args)...);
+      std::allocator_traits<allocator_type>::construct(
+          allocator_, front, std::forward<Args>(args)...);
     });
   }
 
@@ -120,21 +137,30 @@ class locked_ring_buffer : public swiss::non_copyable,
     return try_emplace<value_type &&>(std::move(value));
   }
 
-  constexpr auto try_pop(auto & value) -> bool {
+  template <typename Arg>
+  constexpr auto try_pop(Arg & value) -> bool
+    requires(std::is_assignable_v<Arg &, value_type>)
+  {
     return try_pop([&](pointer front) -> void {
-      swiss::scope_exit const scope_exit(
-          [&] noexcept -> void { std::destroy_at(front); });
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
+        std::allocator_traits<allocator_type>::destroy(allocator_, front);
+      });
       value = std::move(*front);
     });
   }
 
+  /**
+   * @section Cancellable blocking public interface
+   */
  public:
   template <typename... Args>
-    requires(std::constructible_from<value_type, Args...>)
   constexpr auto emplace(std::stop_token const & stop_token, Args &&... args)
-      -> bool {
+      -> bool
+    requires(std::constructible_from<value_type, Args...>)
+  {
     return push(stop_token, [&](pointer front) -> void {
-      std::construct_at(front, std::forward<Args>(args)...);
+      std::allocator_traits<allocator_type>::construct(
+          allocator_, front, std::forward<Args>(args)...);
     });
   }
 
@@ -148,18 +174,26 @@ class locked_ring_buffer : public swiss::non_copyable,
     return emplace(stop_token, std::move(value));
   }
 
-  constexpr auto pop(std::stop_token const & stop_token, auto & value) -> bool {
+  template <typename Arg>
+  constexpr auto pop(std::stop_token const & stop_token, Arg & value) -> bool
+    requires(std::is_assignable_v<Arg &, value_type>)
+  {
     return pop(stop_token, [&](pointer front) -> void {
-      swiss::scope_exit const scope_exit(
-          [&] noexcept -> void { std::destroy_at(front); });
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
+        std::allocator_traits<allocator_type>::destroy(allocator_, front);
+      });
       value = std::move(*front);
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   template <typename... Args>
+  constexpr void emplace(Args &&... args)
     requires(std::constructible_from<value_type, Args...>)
-  constexpr void emplace(Args &&... args) {
+  {
     emplace(std::stop_token{}, std::forward<Args>(args)...);
   }
 
@@ -169,8 +203,16 @@ class locked_ring_buffer : public swiss::non_copyable,
     push(std::stop_token{}, std::move(value));
   }
 
-  constexpr void pop(auto & value) { pop(std::stop_token{}, value); }
+  template <typename Arg>
+  constexpr void pop(Arg & value)
+    requires(std::is_assignable_v<Arg &, value_type>)
+  {
+    pop(std::stop_token{}, value);
+  }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] constexpr auto capacity() const noexcept -> std::size_t {
     return *capacity_;
@@ -178,21 +220,18 @@ class locked_ring_buffer : public swiss::non_copyable,
 
   [[nodiscard]] constexpr auto size() const -> std::size_t {
     std::lock_guard const lock(mutex_);
-
     return size(push_to_, pop_from_);
   }
 
-  [[nodiscard]] constexpr auto empty() const noexcept -> bool {
+  [[nodiscard]] constexpr auto empty() const -> bool {
     std::lock_guard const lock(mutex_);
-
     return empty(push_to_, pop_from_);
   }
 
-  constexpr void clear() noexcept {
+  constexpr void clear() {
     std::lock_guard const lock(mutex_);
-
     while (!empty(push_to_, pop_from_)) {
-      std::destroy_at(at(pop_from_));
+      std::allocator_traits<allocator_type>::destroy(allocator_, at(pop_from_));
       ++pop_from_;
     }
     push_available_cv_.notify_all();
@@ -204,15 +243,16 @@ class locked_ring_buffer : public swiss::non_copyable,
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   [[no_unique_address]] allocator_type allocator_;
 
-  // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
   [[no_unique_address]] swiss::ebo<
       index_type, Capacity == swiss::kDynamicExtent<index_type>, Capacity> const
       capacity_;
   aligned_entry_type * const ring_buffer_;
-  // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
   mutable std::mutex mutex_;
 
@@ -221,6 +261,9 @@ class locked_ring_buffer : public swiss::non_copyable,
   std::condition_variable_any push_available_cv_;
   index_type pop_from_ = 0;
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto size(index_type push_to,
                                     index_type pop_from) const noexcept
@@ -228,8 +271,10 @@ class locked_ring_buffer : public swiss::non_copyable,
     return push_to - pop_from;
   }
 
-  [[nodiscard]] constexpr auto full() const noexcept -> bool {
-    return *capacity_ == size(push_to_, pop_from_);
+  [[nodiscard]] constexpr auto full(index_type push_to,
+                                    index_type pop_from) const noexcept
+      -> bool {
+    return *capacity_ == size(push_to, pop_from);
   }
 
   [[nodiscard]] constexpr auto empty(index_type push_to,
@@ -248,16 +293,23 @@ class locked_ring_buffer : public swiss::non_copyable,
     return &***aligned_at(index);
   }
 
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename Callback>
   static constexpr bool is_callback = std::invocable<Callback, pointer>;
 
+  /**
+   * @section Private callback-based implementation
+   */
  private:
   template <typename Callback>
+  constexpr auto try_push(Callback && callback) -> bool
     requires(is_callback<Callback>)
-  constexpr auto try_push(Callback && callback) -> bool {
+  {
     std::lock_guard const lock(mutex_);
-    if (full()) {
+    if (full(push_to_, pop_from_)) {
       return false;
     }
 
@@ -270,8 +322,9 @@ class locked_ring_buffer : public swiss::non_copyable,
   }
 
   template <typename Callback>
+  constexpr auto try_pop(Callback && callback) -> bool
     requires(is_callback<Callback>)
-  constexpr auto try_pop(Callback && callback) -> bool {
+  {
     std::lock_guard const lock(mutex_);
     if (empty(push_to_, pop_from_)) {
       return false;
@@ -289,12 +342,14 @@ class locked_ring_buffer : public swiss::non_copyable,
 
  private:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto push(std::stop_token const & stop_token, Callback && callback)
-      -> bool {
+      -> bool
+    requires(is_callback<Callback>)
+  {
     std::unique_lock lock(mutex_);
-    if (!push_available_cv_.wait(lock, stop_token,
-                                 [this] noexcept -> bool { return !full(); })) {
+    if (!push_available_cv_.wait(lock, stop_token, [&] noexcept -> bool {
+          return !full(push_to_, pop_from_);
+        })) {
       return false;
     }
 
@@ -307,11 +362,12 @@ class locked_ring_buffer : public swiss::non_copyable,
   }
 
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto pop(std::stop_token const & stop_token, Callback && callback)
-      -> bool {
+      -> bool
+    requires(is_callback<Callback>)
+  {
     std::unique_lock lock(mutex_);
-    if (!pop_available_cv_.wait(lock, stop_token, [this] noexcept -> bool {
+    if (!pop_available_cv_.wait(lock, stop_token, [&] noexcept -> bool {
           return !empty(push_to_, pop_from_);
         })) {
       return false;

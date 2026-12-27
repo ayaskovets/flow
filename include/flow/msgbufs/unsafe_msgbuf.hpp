@@ -23,6 +23,9 @@ template <std::unsigned_integral Index = std::size_t,
           typename Allocator           = std::allocator<std::byte>>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename T>
   static constexpr bool is_callback = std::invocable<T, std::span<std::byte>>;
@@ -31,16 +34,25 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   static constexpr bool is_nothrow_callback =
       std::is_nothrow_invocable_v<T, std::span<std::byte>>;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using index_type     = Index;
   using allocator_type = Allocator;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
     return capacity >= header_size();
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr unsafe_msgbuf(allocator_type allocator = allocator_type())
     requires(Capacity != swiss::kDynamicExtent<index_type>)
@@ -71,11 +83,15 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
                                                       *capacity_);
   }
 
+  /**
+   * @section Nonblocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_push(std::size_t _msg_size, Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) -> bool {
+      is_nothrow_callback<Callback>) -> bool
+    requires(is_callback<Callback>)
+  {
     if (!fits(_msg_size)) {
       return false;
     }
@@ -123,8 +139,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
+  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t {
+  {
     if (empty()) {
       return 0;
     }
@@ -150,18 +167,23 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Blocking callback-based public interface
+   */
  public:
   template <typename Callback>
+  constexpr void push(std::size_t msg_size, Callback && callback)
     requires(is_callback<Callback>)
-  constexpr void push(std::size_t msg_size, Callback && callback) {
+  {
     if (!try_push(msg_size, std::forward<Callback>(callback))) {
       swiss::throw_or_abort<std::runtime_error>("unsafe_msgbuf::push(): full");
     }
   }
 
   template <typename Callback>
+  constexpr auto pop(Callback && callback) -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto pop(Callback && callback) -> std::size_t {
+  {
     std::size_t const msg_size = try_pop(std::forward<Callback>(callback));
     if (msg_size == 0) {
       swiss::throw_or_abort<std::runtime_error>("unsafe_msgbuf::pop(): empty");
@@ -169,6 +191,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   constexpr auto try_push(std::span<std::byte const> msg) noexcept -> bool {
     return try_push(msg.size(),
@@ -188,6 +213,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   constexpr void push(std::span<std::byte const> msg) {
     push(msg.size(), [msg](std::span<std::byte> chunk) noexcept -> void {
@@ -205,6 +233,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] static constexpr auto header_size() noexcept -> std::size_t {
     return sizeof(index_type);
@@ -233,6 +264,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   [[no_unique_address]] allocator_type allocator_;
 
@@ -246,6 +280,9 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   std::byte * const ring_buffer_;
   // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto fits(std::size_t bytes) const noexcept -> bool {
     return (bytes != 0) && bytes <= (*capacity_ - header_size());

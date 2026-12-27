@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 
 #include <swiss/dynamic_extent.hpp>
 #include <swiss/ebo.hpp>
@@ -17,11 +18,14 @@ namespace flow::queues {
  * @note Minimal capacity is 1
  * @warning Not thread-safe
  */
-template <typename Value, std::unsigned_integral Index = std::size_t,
+template <std::destructible Value, std::unsigned_integral Index = std::size_t,
           Index Capacity     = swiss::kDynamicExtent<Index>,
           typename Allocator = std::allocator<Value>>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Public type aliases
+   */
  public:
   using value_type      = Value;
   using reference       = Value &;
@@ -31,12 +35,18 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   using index_type      = Index;
   using allocator_type  = Allocator;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
     return capacity > 0;
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr unsafe_queue(allocator_type allocator = allocator_type())
     requires(Capacity != swiss::kDynamicExtent<index_type>)
@@ -68,11 +78,15 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
                                                       *capacity_);
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   template <typename... Args>
-    requires(std::constructible_from<value_type, Args...>)
   constexpr auto try_emplace(Args &&... args) noexcept(
-      std::is_nothrow_constructible_v<value_type, Args...>) -> bool {
+      std::is_nothrow_constructible_v<value_type, Args...>) -> bool
+    requires(std::constructible_from<value_type, Args...>)
+  {
     return try_push([&](pointer front) -> void {
       std::allocator_traits<allocator_type>::construct(
           allocator_, front, std::forward<Args>(args)...);
@@ -89,9 +103,10 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     return try_emplace(std::move(value));
   }
 
-  constexpr auto try_pop(auto & value) noexcept(
-      std::is_nothrow_assignable_v<decltype(value), value_type>) -> bool
-    requires(std::is_nothrow_destructible_v<value_type>)
+  template <typename Arg>
+  constexpr auto try_pop(Arg & value) noexcept(
+      std::is_nothrow_assignable_v<Arg &, value_type>) -> bool
+    requires(std::is_assignable_v<Arg &, value_type>)
   {
     return try_pop([&](pointer front) -> void {
       swiss::scope_exit const scope_exit([&] noexcept -> void {
@@ -101,10 +116,14 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   template <typename... Args>
+  constexpr void emplace(Args &&... args)
     requires(std::constructible_from<value_type, Args...>)
-  constexpr void emplace(Args &&... args) {
+  {
     push([&](pointer front) -> void {
       std::allocator_traits<allocator_type>::construct(
           allocator_, front, std::forward<Args>(args)...);
@@ -115,8 +134,9 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
 
   constexpr void push(value_type && value) { emplace(std::move(value)); }
 
-  constexpr void pop(auto & value)
-    requires(std::is_nothrow_destructible_v<value_type>)
+  template <typename Arg>
+  constexpr void pop(Arg & value)
+    requires(std::is_assignable_v<Arg &, value_type>)
   {
     pop([&](pointer front) -> void {
       swiss::scope_exit const scope_exit([&] noexcept -> void {
@@ -126,6 +146,9 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] constexpr auto capacity() const noexcept -> std::size_t {
     return *capacity_;
@@ -152,6 +175,9 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   [[no_unique_address]] allocator_type allocator_;
 
@@ -165,6 +191,9 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   value_type * const ring_buffer_;
   // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto full() const noexcept -> bool {
     return size_ == *capacity_;
@@ -181,6 +210,9 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     return (postfix > distance) ? (index + distance) : (distance - postfix);
   }
 
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename Callback>
   static constexpr bool is_callback = std::invocable<Callback, Value *>;
@@ -189,11 +221,15 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   static constexpr bool is_nothrow_callback =
       std::is_nothrow_invocable_v<Callback, Value *>;
 
+  /**
+   * @section Private callback-based implementation
+   */
  private:
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_push(Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) -> bool {
+      is_nothrow_callback<Callback>) -> bool
+    requires(is_callback<Callback>)
+  {
     if (full()) {
       return false;
     }
@@ -204,9 +240,10 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_callback<Callback>)
   constexpr auto try_pop(Callback && callback) noexcept(
-      is_nothrow_callback<Callback>) -> bool {
+      is_nothrow_callback<Callback>) -> bool
+    requires(is_callback<Callback>)
+  {
     if (empty()) {
       return false;
     }
@@ -220,16 +257,18 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
 
  private:
   template <typename Callback>
+  constexpr void push(Callback && callback)
     requires(is_callback<Callback>)
-  constexpr void push(Callback && callback) {
+  {
     if (!try_push(std::forward<Callback>(callback))) {
       swiss::throw_or_abort<std::runtime_error>("unsafe_queue::push(): full");
     }
   }
 
   template <typename Callback>
+  constexpr void pop(Callback && callback)
     requires(is_callback<Callback>)
-  constexpr void pop(Callback && callback) {
+  {
     if (!try_pop(std::forward<Callback>(callback))) {
       swiss::throw_or_abort<std::runtime_error>("unsafe_queue::pop(): empty");
     }

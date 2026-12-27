@@ -37,14 +37,23 @@ template <std::unsigned_integral Index     = std::size_t,
               backoff_policies::noop_backoff_policy>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
+  /**
+   * @section Private callback-based implementation helpers
+   */
  private:
   template <typename T>
   static constexpr bool is_nothrow_callback =
       std::is_nothrow_invocable_v<T, std::span<std::byte>>;
 
+  /**
+   * @section Private type aliases
+   */
  private:
   using block_type = Index;
 
+  /**
+   * @section Public type aliases
+   */
  public:
   using index_type = Index;
   using allocator_type =
@@ -52,6 +61,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   using wait_policy_type    = WaitPolicy;
   using backoff_policy_type = BackoffPolicy;
 
+  /**
+   * @section Special member function helpers
+   */
  private:
   [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
       -> bool {
@@ -59,6 +71,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         capacity, static_cast<index_type>(header_size() - 1));
   }
 
+  /**
+   * @section Special member functions
+   */
  public:
   explicit constexpr mpsc_msgbuf(
       allocator_type allocator           = allocator_type(),
@@ -102,11 +117,15 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
                                                       size_blocks());
   }
 
+  /**
+   * @section Nonblocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto try_push(std::size_t _msg_size, Callback && callback) noexcept
-      -> bool {
+      -> bool
+    requires(is_nothrow_callback<Callback>)
+  {
     if (!fits(_msg_size)) {
       return false;
     }
@@ -195,8 +214,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
+  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto try_pop(Callback && callback) noexcept -> std::size_t {
+  {
     auto const read_committed_msg_size = [&](index_type pop_from,
                                              index_type & msg_size) -> bool {
       index_type const seqnum =
@@ -258,11 +278,15 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Cancellable blocking callback-based public interface
+   */
  public:
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto push(std::stop_token const & stop_token, std::size_t msg_size,
-                      Callback && callback) noexcept -> bool {
+                      Callback && callback) noexcept -> bool
+    requires(is_nothrow_callback<Callback>)
+  {
     if (!fits(msg_size)) {
       return false;
     }
@@ -279,9 +303,10 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   template <typename Callback>
-    requires(is_nothrow_callback<Callback>)
   constexpr auto pop(std::stop_token const & stop_token,
-                     Callback && callback) noexcept -> bool {
+                     Callback && callback) noexcept -> bool
+    requires(is_nothrow_callback<Callback>)
+  {
     while (!stop_token.stop_requested()) {
       if (try_pop(std::forward<Callback>(callback)) != 0) {
         return true;
@@ -293,16 +318,21 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return false;
   }
 
+  /**
+   * @section Blocking callback-based public interface
+   */
  public:
   template <typename Callback>
+  constexpr void push(std::size_t msg_size, Callback && callback) noexcept
     requires(is_nothrow_callback<Callback>)
-  constexpr void push(std::size_t msg_size, Callback && callback) noexcept {
+  {
     push(std::stop_token{}, msg_size, std::forward<Callback>(callback));
   }
 
   template <typename Callback>
+  constexpr auto pop(Callback && callback) noexcept -> std::size_t
     requires(is_nothrow_callback<Callback>)
-  constexpr auto pop(Callback && callback) noexcept -> std::size_t {
+  {
     std::size_t msg_size{};
     pop(std::stop_token{}, [&](std::span<std::byte> chunk) noexcept -> void {
       msg_size = chunk.size();
@@ -311,6 +341,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return msg_size;
   }
 
+  /**
+   * @section Nonblocking public interface
+   */
  public:
   constexpr auto try_push(std::span<std::byte const> msg) noexcept -> bool {
     return try_push(msg.size(),
@@ -330,6 +363,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Cancellable blocking public interface
+   */
  public:
   constexpr auto push(std::stop_token const & stop_token,
                       std::span<std::byte const> msg) noexcept -> bool {
@@ -350,6 +386,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Blocking public interface
+   */
  public:
   constexpr void push(std::span<std::byte const> msg) noexcept {
     push(std::stop_token{}, std::move(msg));
@@ -366,6 +405,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     });
   }
 
+  /**
+   * @section Additional public interface
+   */
  public:
   [[nodiscard]] static constexpr auto header_size() noexcept -> std::size_t {
     return 2 * sizeof(index_type);
@@ -397,6 +439,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     return allocator_;
   }
 
+  /**
+   * @section Class layout
+   */
  private:
   [[no_unique_address]] allocator_type allocator_;
   [[no_unique_address]] wait_policy_type wait_policy_;
@@ -414,6 +459,9 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   alignas(std::hardware_destructive_interference_size)
       std::atomic<index_type> pop_from_ = 0;
 
+  /**
+   * @section Private utility methods
+   */
  private:
   [[nodiscard]] constexpr auto fits(std::size_t bytes) const noexcept -> bool {
     return (bytes != 0) && bytes <= (*capacity_ - header_size());

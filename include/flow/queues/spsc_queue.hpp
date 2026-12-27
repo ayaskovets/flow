@@ -137,7 +137,7 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
   {
     return try_pop([&](pointer front) noexcept -> void {
       swiss::scope_exit const scope_exit(
-          [&]() noexcept -> void { std::destroy_at(front); });
+          [&] noexcept -> void { std::destroy_at(front); });
       value = std::move(*front);
     });
   }
@@ -172,7 +172,7 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
   {
     return pop(stop_token, [&](pointer front) noexcept -> void {
       swiss::scope_exit const scope_exit(
-          [&]() noexcept -> void { std::destroy_at(front); });
+          [&] noexcept -> void { std::destroy_at(front); });
       value = std::move(*front);
     });
   }

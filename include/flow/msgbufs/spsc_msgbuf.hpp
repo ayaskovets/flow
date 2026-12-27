@@ -98,7 +98,7 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     }
 
     index_type const msg_size  = swiss::bound<index_type>(_msg_size);
-    auto const [fits, push_to] = [&]() -> std::pair<bool, index_type> {
+    auto const [fits, push_to] = [&] -> std::pair<bool, index_type> {
       index_type const _push_to =
           writer_.index.load(std::memory_order::relaxed);
       index_type const postfix =
@@ -167,8 +167,7 @@ class spsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
       }
     }
 
-    auto const [pop_from,
-                msg_size] = [&]() -> std::pair<index_type, index_type> {
+    auto const [pop_from, msg_size] = [&] -> std::pair<index_type, index_type> {
       index_type const postfix =
           *reader_.capacity - slot(*reader_.capacity, _pop_from);
       index_type const header =

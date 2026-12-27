@@ -197,7 +197,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   {
     return try_pop([&](pointer front) noexcept -> void {
       swiss::scope_exit const scope_exit(
-          [&]() noexcept -> void { std::destroy_at(front); });
+          [&] noexcept -> void { std::destroy_at(front); });
       value = std::move(*front);
     });
   }
@@ -229,7 +229,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   {
     return pop(stop_token, [&](pointer front) noexcept -> void {
       swiss::scope_exit const scope_exit(
-          [&]() noexcept -> void { std::destroy_at(front); });
+          [&] noexcept -> void { std::destroy_at(front); });
       value = std::move(*front);
     });
   }
@@ -391,7 +391,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   constexpr auto try_push(Callback && callback) -> bool {
     index_type const push_to = writer_.index.load(std::memory_order::relaxed);
 
-    aligned_entry_type * next = [&]() -> aligned_entry_type * {
+    aligned_entry_type * next = [&] -> aligned_entry_type * {
       if (!last(*writer_.chunk_capacity, push_to)) {
         return nullptr;
       }
@@ -403,7 +403,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
       return allocate_chunk();
     }();
 
-    swiss::scope_exit const rollback([&]() noexcept -> auto {
+    swiss::scope_exit const rollback([&] noexcept -> auto {
       if (next) {
         write_tail(next, *writer_.chunk_capacity,
                    chunk_tail{.next = writer_.freelist});

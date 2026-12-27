@@ -114,12 +114,6 @@ class spmc_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   constexpr ~spmc_queue() noexcept {
-    /**
-     * @note It is impossible to implement an exception safe constructor without
-     * value being nothrow destructible
-     */
-    static_assert(std::is_nothrow_destructible_v<value_type>);
-
     clear();
     deinitialize();
     std::allocator_traits<allocator_type>::deallocate(allocator_, ring_buffer_,
@@ -148,7 +142,8 @@ class spmc_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   constexpr auto try_pop(auto & value) noexcept -> bool
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type>)
+    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
+             std::is_nothrow_destructible_v<value_type>)
   {
     return try_pop([&](pointer front) noexcept -> void {
       value = std::move(*front);
@@ -182,7 +177,8 @@ class spmc_queue : public swiss::non_copyable, public swiss::non_movable {
 
   constexpr auto pop(std::stop_token const & stop_token, auto & value) noexcept
       -> bool
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type>)
+    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
+             std::is_nothrow_destructible_v<value_type>)
   {
     return pop(stop_token, [&](pointer front) noexcept -> void {
       value = std::move(*front);
@@ -212,7 +208,8 @@ class spmc_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   constexpr void pop(auto & value) noexcept
-    requires(std::is_nothrow_assignable_v<decltype(value), value_type>)
+    requires(std::is_nothrow_assignable_v<decltype(value), value_type> &&
+             std::is_nothrow_destructible_v<value_type>)
   {
     return pop([&](pointer front) noexcept -> void {
       value = std::move(*front);

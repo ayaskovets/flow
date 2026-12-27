@@ -107,7 +107,7 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
       -> std::size_t {
     index_type const push_to = writer_.index.load(std::memory_order::relaxed);
 
-    index_type const total = [&]() noexcept -> index_type {
+    index_type const total = [&] noexcept -> index_type {
       index_type const max_size = swiss::bound<index_type>(_max_size);
 
       index_type _free = free(*writer_.capacity, push_to, writer_.cache);
@@ -122,8 +122,8 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
       return 0;
     }
 
-    auto const [postfix_span, prefix_span] = [&]() noexcept
-        -> std::pair<std::span<std::byte>, std::span<std::byte>> {
+    auto const [postfix_span, prefix_span] =
+        [&] noexcept -> std::pair<std::span<std::byte>, std::span<std::byte>> {
       index_type const _slot   = slot(*writer_.capacity, push_to);
       index_type const postfix = *writer_.capacity - _slot;
       index_type const chunk   = std::min(total, postfix);
@@ -154,7 +154,7 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
       -> std::size_t {
     index_type const pop_from = reader_.index.load(std::memory_order::relaxed);
 
-    index_type const total = [&]() noexcept -> index_type {
+    index_type const total = [&] noexcept -> index_type {
       index_type const max_size = swiss::bound<index_type>(_max_size);
       index_type _size          = size(reader_.cache, pop_from);
       if (max_size > _size) {
@@ -168,8 +168,8 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
       return 0;
     }
 
-    auto const [postfix_span, prefix_span] = [&]() noexcept
-        -> std::pair<std::span<std::byte>, std::span<std::byte>> {
+    auto const [postfix_span, prefix_span] =
+        [&] noexcept -> std::pair<std::span<std::byte>, std::span<std::byte>> {
       index_type const _slot   = slot(*reader_.capacity, pop_from);
       index_type const postfix = *reader_.capacity - _slot;
       index_type const chunk   = std::min(total, postfix);

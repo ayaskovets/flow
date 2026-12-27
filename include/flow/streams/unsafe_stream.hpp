@@ -95,8 +95,8 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
       return 0;
     }
 
-    auto const [postfix_span, prefix_span] = [&]() noexcept
-        -> std::pair<std::span<std::byte>, std::span<std::byte>> {
+    auto const [postfix_span, prefix_span] =
+        [&] noexcept -> std::pair<std::span<std::byte>, std::span<std::byte>> {
       index_type const _push_to = push_to();
       index_type const postfix  = *capacity_ - _push_to;
       index_type const chunk    = std::min(max_size, postfix);
@@ -128,8 +128,8 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
       return 0;
     }
 
-    auto const [postfix_span, prefix_span] = [&]() noexcept
-        -> std::pair<std::span<std::byte>, std::span<std::byte>> {
+    auto const [postfix_span, prefix_span] =
+        [&] noexcept -> std::pair<std::span<std::byte>, std::span<std::byte>> {
       index_type const postfix = *capacity_ - pop_from_;
       index_type const chunk   = std::min(max_size, postfix);
       index_type const prefix  = max_size - chunk;

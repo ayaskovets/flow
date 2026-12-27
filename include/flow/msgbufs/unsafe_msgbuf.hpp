@@ -82,7 +82,7 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
 
     index_type const msg_size = swiss::bound<index_type>(_msg_size);
     auto const [fits, padding,
-                _push_to] = [&]() -> std::tuple<bool, index_type, index_type> {
+                _push_to] = [&] -> std::tuple<bool, index_type, index_type> {
       index_type const _pushto = push_to();
       index_type const _free   = free();
       index_type const postfix = *capacity_ - _pushto;
@@ -130,7 +130,7 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     }
 
     auto const [padding, pop_from, msg_size] =
-        [&]() -> std::tuple<index_type, index_type, index_type> {
+        [&] -> std::tuple<index_type, index_type, index_type> {
       index_type const postfix = *capacity_ - pop_from_;
       index_type const header =
           postfix < header_size() ? padding_header() : read_header(pop_from_);

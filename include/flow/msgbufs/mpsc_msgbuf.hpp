@@ -121,7 +121,7 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     index_type const msg_size = swiss::bound<index_type>(_msg_size);
     auto const aligned_msg_size =
         static_cast<index_type>(swiss::align_up(msg_size, alignof(index_type)));
-    auto const [fits, push_to] = [&]() -> std::pair<bool, index_type> {
+    auto const [fits, push_to] = [&] -> std::pair<bool, index_type> {
       index_type _push_to = push_to_.load(std::memory_order::relaxed);
       index_type pop_from = pop_from_.load(std::memory_order::acquire);
 
@@ -210,7 +210,7 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
     };
 
     auto const [success, pop_from,
-                msg_size] = [&]() -> std::tuple<bool, index_type, index_type> {
+                msg_size] = [&] -> std::tuple<bool, index_type, index_type> {
       index_type _pop_from     = pop_from_.load(std::memory_order::relaxed);
       index_type const postfix = *capacity_ - slot(_pop_from);
 

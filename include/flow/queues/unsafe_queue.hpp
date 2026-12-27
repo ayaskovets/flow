@@ -90,10 +90,11 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   constexpr auto try_pop(auto & value) noexcept(
-      std::is_nothrow_assignable_v<decltype(value), value_type> &&
-      std::is_nothrow_destructible_v<value_type>) -> bool {
+      std::is_nothrow_assignable_v<decltype(value), value_type>) -> bool
+    requires(std::is_nothrow_destructible_v<value_type>)
+  {
     return try_pop([&](pointer front) -> void {
-      swiss::scope_exit const scope_exit([&]() noexcept -> void {
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
         std::allocator_traits<allocator_type>::destroy(allocator_, front);
       });
       value = std::move(*front);
@@ -114,9 +115,11 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
 
   constexpr void push(value_type && value) { emplace(std::move(value)); }
 
-  constexpr void pop(auto & value) {
+  constexpr void pop(auto & value)
+    requires(std::is_nothrow_destructible_v<value_type>)
+  {
     pop([&](pointer front) -> void {
-      swiss::scope_exit const scope_exit([&]() noexcept -> void {
+      swiss::scope_exit const scope_exit([&] noexcept -> void {
         std::allocator_traits<allocator_type>::destroy(allocator_, front);
       });
       value = std::move(*front);

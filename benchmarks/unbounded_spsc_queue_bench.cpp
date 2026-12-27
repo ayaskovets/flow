@@ -1,4 +1,4 @@
-#include <flow/unbounded_spsc_queue.hpp>
+#include <flow/queues/unbounded_spsc_queue.hpp>
 
 #include <benchmark/benchmark.h>
 
@@ -10,8 +10,8 @@ namespace benchmarks {
 
 template <typename Value>
 using queue_type =
-    flow::unbounded_spsc_queue<Value, std::size_t,
-                               swiss::kDynamicExtent<std::size_t>>;
+    flow::queues::unbounded_spsc_queue<Value, std::size_t,
+                                       swiss::kDynamicExtent<std::size_t>>;
 
 BENCHMARK_TEMPLATE_T(unbounded_spsc_queue, nonblocking_throughput, int,
                      queue_type<int>)

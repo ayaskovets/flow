@@ -1,14 +1,14 @@
-#include <flow/mpsc_msgbuf.hpp>
 #include <flow/msgbuf.hpp>
-#include <flow/spsc_msgbuf.hpp>
-#include <flow/unsafe_msgbuf.hpp>
+#include <flow/msgbufs/mpsc_msgbuf.hpp>
+#include <flow/msgbufs/spsc_msgbuf.hpp>
+#include <flow/msgbufs/unsafe_msgbuf.hpp>
 
 #include <gtest/gtest.h>
 
 namespace tests::unit {
 
 TEST(msgbuf, mpsc_msgbuf) {
-  using msgbuf_type = flow::mpsc_msgbuf<>;
+  using msgbuf_type = flow::msgbufs::mpsc_msgbuf<>;
 
   static_assert(flow::concepts::msgbuf<msgbuf_type>);
   static_assert(flow::concepts::nonblocking_msgbuf<msgbuf_type>);
@@ -21,7 +21,7 @@ TEST(msgbuf, mpsc_msgbuf) {
 }
 
 TEST(msgbuf, spsc_msgbuf) {
-  using msgbuf_type = flow::spsc_msgbuf<>;
+  using msgbuf_type = flow::msgbufs::spsc_msgbuf<>;
 
   static_assert(flow::concepts::msgbuf<msgbuf_type>);
   static_assert(flow::concepts::nonblocking_msgbuf<msgbuf_type>);
@@ -34,7 +34,7 @@ TEST(msgbuf, spsc_msgbuf) {
 }
 
 TEST(msgbuf, unsafe_msgbuf) {
-  using msgbuf_type = flow::unsafe_msgbuf<>;
+  using msgbuf_type = flow::msgbufs::unsafe_msgbuf<>;
 
   static_assert(flow::concepts::msgbuf<msgbuf_type>);
   static_assert(flow::concepts::nonblocking_msgbuf<msgbuf_type>);

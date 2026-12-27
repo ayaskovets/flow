@@ -1,18 +1,18 @@
-#include <flow/locked_ring_buffer.hpp>
-#include <flow/mpmc_queue.hpp>
-#include <flow/mpsc_queue.hpp>
 #include <flow/queue.hpp>
-#include <flow/spmc_queue.hpp>
-#include <flow/spsc_queue.hpp>
-#include <flow/unbounded_spsc_queue.hpp>
-#include <flow/unsafe_queue.hpp>
+#include <flow/queues/locked_ring_buffer.hpp>
+#include <flow/queues/mpmc_queue.hpp>
+#include <flow/queues/mpsc_queue.hpp>
+#include <flow/queues/spmc_queue.hpp>
+#include <flow/queues/spsc_queue.hpp>
+#include <flow/queues/unbounded_spsc_queue.hpp>
+#include <flow/queues/unsafe_queue.hpp>
 
 #include <gtest/gtest.h>
 
 namespace tests::unit {
 
 TEST(queue, locked_ring_buffer) {
-  using queue_type = flow::locked_ring_buffer<int>;
+  using queue_type = flow::queues::locked_ring_buffer<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);
@@ -33,7 +33,7 @@ TEST(queue, locked_ring_buffer) {
 }
 
 TEST(queue, mpmc_queue) {
-  using queue_type = flow::mpmc_queue<int>;
+  using queue_type = flow::queues::mpmc_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);
@@ -54,7 +54,7 @@ TEST(queue, mpmc_queue) {
 }
 
 TEST(queue, mpsc_queue) {
-  using queue_type = flow::mpsc_queue<int>;
+  using queue_type = flow::queues::mpsc_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);
@@ -75,7 +75,7 @@ TEST(queue, mpsc_queue) {
 }
 
 TEST(queue, spmc_queue) {
-  using queue_type = flow::spmc_queue<int>;
+  using queue_type = flow::queues::spmc_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::nonblocking_queue<queue_type>);
@@ -88,7 +88,7 @@ TEST(queue, spmc_queue) {
 }
 
 TEST(queue, spsc_queue) {
-  using queue_type = flow::spsc_queue<int>;
+  using queue_type = flow::queues::spsc_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);
@@ -109,7 +109,7 @@ TEST(queue, spsc_queue) {
 }
 
 TEST(queue, unbounded_spsc_queue) {
-  using queue_type = flow::unbounded_spsc_queue<int>;
+  using queue_type = flow::queues::unbounded_spsc_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);
@@ -130,7 +130,7 @@ TEST(queue, unbounded_spsc_queue) {
 }
 
 TEST(queue, unsafe_queue) {
-  using queue_type = flow::unsafe_queue<int>;
+  using queue_type = flow::queues::unsafe_queue<int>;
 
   static_assert(flow::concepts::queue<queue_type>);
   static_assert(flow::concepts::queue<queue_type, int>);

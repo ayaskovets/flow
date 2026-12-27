@@ -1,4 +1,4 @@
-#include <flow/mpsc_msgbuf.hpp>
+#include <flow/msgbufs/mpsc_msgbuf.hpp>
 
 #include <benchmark/benchmark.h>
 
@@ -9,7 +9,7 @@ namespace benchmarks {
 // NOLINTBEGIN(misc-use-internal-linkage,cppcoreguidelines-avoid-magic-numbers)
 
 using msgbuf_type =
-    flow::mpsc_msgbuf<std::size_t, swiss::kDynamicExtent<std::size_t>>;
+    flow::msgbufs::mpsc_msgbuf<std::size_t, swiss::kDynamicExtent<std::size_t>>;
 
 BENCHMARK_T(mpsc_msgbuf, nonblocking_throughput, msgbuf_type)
     /* stream_capacity, producers, consumers, msg_size */

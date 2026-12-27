@@ -14,7 +14,7 @@
 #include <gtest/gtest.h>
 #include <swiss/leak_detector_allocator.hpp>
 
-namespace tests::templates {
+namespace tests::unit::templates {
 // NOLINTBEGIN(cppcoreguidelines-avoid-magic-numbers)
 
 template <flow::concepts::queue T>
@@ -622,4 +622,4 @@ constexpr void rollover() {
 }
 
 // NOLINTEND(cppcoreguidelines-avoid-magic-numbers)
-}  // namespace tests::templates
+}  // namespace tests::unit::templates

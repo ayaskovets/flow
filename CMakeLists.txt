@@ -24,27 +24,27 @@ add_library(flow::flow ALIAS flow)
 # ------------------------------------------------------------------------------
 
 set(HEADERS
+    include/flow/backoff_policies/exponential_backoff_policy.hpp
+    include/flow/backoff_policies/noop_backoff_policy.hpp
     include/flow/backoff_policy.hpp
-    include/flow/exponential_backoff_policy.hpp
-    include/flow/locked_ring_buffer.hpp
-    include/flow/mpmc_queue.hpp
-    include/flow/mpsc_msgbuf.hpp
-    include/flow/mpsc_queue.hpp
     include/flow/msgbuf.hpp
-    include/flow/noop_backoff_policy.hpp
-    include/flow/noop_wait_policy.hpp
+    include/flow/msgbufs/mpsc_msgbuf.hpp
+    include/flow/msgbufs/spsc_msgbuf.hpp
+    include/flow/msgbufs/unsafe_msgbuf.hpp
     include/flow/queue.hpp
-    include/flow/spmc_queue.hpp
-    include/flow/spsc_msgbuf.hpp
-    include/flow/spsc_queue.hpp
-    include/flow/spsc_stream.hpp
+    include/flow/queues/locked_ring_buffer.hpp
+    include/flow/queues/mpmc_queue.hpp
+    include/flow/queues/mpsc_queue.hpp
+    include/flow/queues/spmc_queue.hpp
+    include/flow/queues/spsc_queue.hpp
+    include/flow/queues/unbounded_spsc_queue.hpp
+    include/flow/queues/unsafe_queue.hpp
     include/flow/stream.hpp
-    include/flow/unbounded_spsc_queue.hpp
-    include/flow/unsafe_msgbuf.hpp
-    include/flow/unsafe_queue.hpp
-    include/flow/unsafe_stream.hpp
-    include/flow/wait_policy.hpp
-    include/flow/yield_wait_policy.hpp)
+    include/flow/streams/spsc_stream.hpp
+    include/flow/streams/unsafe_stream.hpp
+    include/flow/wait_policies/noop_wait_policy.hpp
+    include/flow/wait_policies/yield_wait_policy.hpp
+    include/flow/wait_policy.hpp)
 
 # ------------------------------------------------------------------------------
 # target

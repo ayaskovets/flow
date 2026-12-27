@@ -1,4 +1,4 @@
-#include <flow/spmc_queue.hpp>
+#include <flow/queues/spmc_queue.hpp>
 
 #include <benchmark/benchmark.h>
 
@@ -9,8 +9,8 @@ namespace benchmarks {
 // NOLINTBEGIN(misc-use-internal-linkage,cppcoreguidelines-avoid-magic-numbers)
 
 template <typename Value>
-using queue_type =
-    flow::spmc_queue<Value, std::size_t, swiss::kDynamicExtent<std::size_t>>;
+using queue_type = flow::queues::spmc_queue<Value, std::size_t,
+                                            swiss::kDynamicExtent<std::size_t>>;
 
 BENCHMARK_TEMPLATE_T(spmc_queue, nonblocking_throughput, int, queue_type<int>)
     /* queue_capacity, producers, consumers */

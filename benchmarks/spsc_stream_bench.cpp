@@ -1,4 +1,4 @@
-#include <flow/spsc_stream.hpp>
+#include <flow/streams/spsc_stream.hpp>
 
 #include <benchmark/benchmark.h>
 
@@ -9,7 +9,7 @@ namespace benchmarks {
 // NOLINTBEGIN(misc-use-internal-linkage,cppcoreguidelines-avoid-magic-numbers)
 
 using stream_type =
-    flow::spsc_stream<std::size_t, swiss::kDynamicExtent<std::size_t>>;
+    flow::streams::spsc_stream<std::size_t, swiss::kDynamicExtent<std::size_t>>;
 
 BENCHMARK_T(spsc_stream, nonblocking_throughput, stream_type)
     /* stream_capacity, producers, consumers, buffer_capacity */

@@ -1,4 +1,4 @@
-#include <flow/locked_ring_buffer.hpp>
+#include <flow/queues/locked_ring_buffer.hpp>
 
 #include <benchmark/benchmark.h>
 
@@ -9,8 +9,9 @@ namespace benchmarks {
 // NOLINTBEGIN(misc-use-internal-linkage,cppcoreguidelines-avoid-magic-numbers)
 
 template <typename Value>
-using queue_type = flow::locked_ring_buffer<Value, std::size_t,
-                                            swiss::kDynamicExtent<std::size_t>>;
+using queue_type =
+    flow::queues::locked_ring_buffer<Value, std::size_t,
+                                     swiss::kDynamicExtent<std::size_t>>;
 
 BENCHMARK_TEMPLATE_T(locked_ring_buffer, nonblocking_throughput, int,
                      queue_type<int>)

@@ -26,25 +26,25 @@ add_executable(flow-unit-tests)
 
 set(SOURCES
     backoff_policy_test.cpp
-    locked_ring_buffer_test.cpp
-    mpmc_queue_test.cpp
-    mpsc_msgbuf_test.cpp
-    mpsc_queue_test.cpp
     msgbuf_test.cpp
+    msgbufs/mpsc_msgbuf_test.cpp
+    msgbufs/spsc_msgbuf_test.cpp
+    msgbufs/unsafe_msgbuf_test.cpp
     queue_test.cpp
-    spmc_queue_test.cpp
-    spsc_msgbuf_test.cpp
-    spsc_queue_test.cpp
-    spsc_stream_test.cpp
+    queues/locked_ring_buffer_test.cpp
+    queues/mpmc_queue_test.cpp
+    queues/mpsc_queue_test.cpp
+    queues/spmc_queue_test.cpp
+    queues/spsc_queue_test.cpp
+    queues/unbounded_spsc_queue_test.cpp
+    queues/unsafe_queue_test.cpp
     stream_test.cpp
+    streams/spsc_stream_test.cpp
+    streams/unsafe_stream_test.cpp
     templates/msgbuf.hpp
     templates/queue.hpp
     templates/stream.hpp
     templates/templates.hpp
-    unbounded_spsc_queue_test.cpp
-    unsafe_msgbuf_test.cpp
-    unsafe_queue_test.cpp
-    unsafe_stream_test.cpp
     wait_policy_test.cpp)
 
 # ------------------------------------------------------------------------------

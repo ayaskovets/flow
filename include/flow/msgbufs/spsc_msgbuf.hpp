@@ -12,7 +12,7 @@
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
-#include <swiss/throw.hpp>
+#include <swiss/throw_or_abort.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
 #include "../wait_policy.hpp"

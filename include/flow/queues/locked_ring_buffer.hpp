@@ -13,7 +13,7 @@
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
 #include <swiss/scope_exit.hpp>
-#include <swiss/throw.hpp>
+#include <swiss/throw_or_abort.hpp>
 
 namespace flow::queues {
 

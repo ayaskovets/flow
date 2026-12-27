@@ -11,7 +11,7 @@
 #include <swiss/functional.hpp>
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
-#include <swiss/throw.hpp>
+#include <swiss/throw_or_abort.hpp>
 
 namespace flow::streams {
 

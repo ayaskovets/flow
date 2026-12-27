@@ -12,7 +12,7 @@
 #include <swiss/manual_lifetime.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
-#include <swiss/throw.hpp>
+#include <swiss/throw_or_abort.hpp>
 
 #include "../backoff_policies/noop_backoff_policy.hpp"
 #include "../backoff_policy.hpp"

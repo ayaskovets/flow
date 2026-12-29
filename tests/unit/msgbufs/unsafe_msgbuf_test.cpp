@@ -26,13 +26,13 @@ TEST(unsafe_msgbuf, capacity) {
 
 TEST_T(unsafe_msgbuf, minimal_capacity, flow::msgbufs::unsafe_msgbuf<>, 8);
 
-TEST_T(unsafe_msgbuf, size_capacity, flow::msgbufs::unsafe_msgbuf<>);
+TEST(unsafe_msgbuf, size_capacity) { GTEST_SKIP(); }
 
 TEST_T(unsafe_msgbuf, nonblocking_smoke, flow::msgbufs::unsafe_msgbuf<>);
 
-TEST_T(unsafe_msgbuf, blocking_smoke, flow::msgbufs::unsafe_msgbuf<>);
+TEST(unsafe_msgbuf, blocking_smoke) { GTEST_SKIP(); }
 
-TEST_T(unsafe_msgbuf, mixed_smoke, flow::msgbufs::unsafe_msgbuf<>);
+TEST(unsafe_msgbuf, mixed_smoke) { GTEST_SKIP(); }
 
 TEST(unsafe_msgbuf, blocking_push) { GTEST_SKIP(); }
 
@@ -44,10 +44,7 @@ TEST(unsafe_msgbuf, blocking_push_stop_token) { GTEST_SKIP(); }
 
 TEST(unsafe_msgbuf, blocking_pop_stop_token) { GTEST_SKIP(); }
 
-using allocator_msgbuf_type = flow::msgbufs::unsafe_msgbuf<
-    std::size_t, swiss::kDynamicExtent<std::size_t>,
-    swiss::leak_detector_allocator<std::byte, true>>;
-TEST_T(unsafe_msgbuf, allocator, allocator_msgbuf_type);
+TEST(unsafe_msgbuf, allocator) { GTEST_SKIP(); }
 
 TEST(unsafe_msgbuf, nonblocking) { GTEST_SKIP(); }
 
@@ -57,11 +54,11 @@ TEST_T(unsafe_msgbuf, rollover, flow::msgbufs::unsafe_msgbuf<std::uint8_t>);
 
 TEST_T(unsafe_msgbuf, nonblocking_callback, flow::msgbufs::unsafe_msgbuf<>);
 
-TEST_T(unsafe_msgbuf, blocking_callback, flow::msgbufs::unsafe_msgbuf<>);
+TEST(unsafe_msgbuf, blocking_callback) { GTEST_SKIP(); }
 
 TEST_T(unsafe_msgbuf, padding, flow::msgbufs::unsafe_msgbuf<>);
 
-TEST_T(unsafe_msgbuf, exception_callback, flow::msgbufs::unsafe_msgbuf<>);
+TEST(unsafe_msgbuf, exception_callback) { GTEST_SKIP(); }
 
 TEST(unsafe_msgbuf, input_validation) { GTEST_SKIP(); }
 

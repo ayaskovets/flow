@@ -14,7 +14,6 @@
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
 #include <swiss/scope_exit.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 namespace flow::queues {
 
@@ -99,7 +98,7 @@ class locked_ring_buffer : public swiss::non_copyable,
         capacity_(capacity),
         ring_buffer_([&] -> aligned_entry_type * {
           if (!valid(capacity)) {
-            swiss::throw_or_abort<std::invalid_argument>(
+            throw std::invalid_argument(
                 "locked_ring_buffer::locked_ring_buffer(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,

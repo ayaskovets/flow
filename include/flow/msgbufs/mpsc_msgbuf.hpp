@@ -13,7 +13,6 @@
 #include <swiss/memory.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 #include "../backoff_policies/noop_backoff_policy.hpp"
 #include "../backoff_policy.hpp"
@@ -102,7 +101,7 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> block_type * {
           if (!valid(capacity)) {
-            swiss::throw_or_abort<std::invalid_argument>(
+            throw std::invalid_argument(
                 "mpsc_msgbuf::mpsc_msgbuf(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,

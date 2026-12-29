@@ -8,7 +8,6 @@
 #include <swiss/ebo.hpp>
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 namespace flow::msgbufs {
 
@@ -71,7 +70,7 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> std::byte * {
           if (!valid(capacity)) {
-            swiss::throw_or_abort<std::invalid_argument>(
+            throw std::invalid_argument(
                 "unsafe_msgbuf::unsafe_msgbuf(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,
@@ -164,30 +163,6 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
 
     pop_from_ = next(pop_from, msg_size);
     size_ -= padding + header_size() + msg_size;
-    return msg_size;
-  }
-
-  /**
-   * @section Blocking callback-based public interface
-   */
- public:
-  template <typename Callback>
-  constexpr void push(std::size_t msg_size, Callback && callback)
-    requires(is_callback<Callback>)
-  {
-    if (!try_push(msg_size, std::forward<Callback>(callback))) {
-      swiss::throw_or_abort<std::runtime_error>("unsafe_msgbuf::push(): full");
-    }
-  }
-
-  template <typename Callback>
-  constexpr auto pop(Callback && callback) -> std::size_t
-    requires(is_nothrow_callback<Callback>)
-  {
-    std::size_t const msg_size = try_pop(std::forward<Callback>(callback));
-    if (msg_size == 0) {
-      swiss::throw_or_abort<std::runtime_error>("unsafe_msgbuf::pop(): empty");
-    }
     return msg_size;
   }
 

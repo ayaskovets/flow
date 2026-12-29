@@ -138,8 +138,8 @@ TEST(queue, unsafe_queue) {
   static_assert(flow::concepts::nonblocking_queue<queue_type, int>);
   static_assert(flow::concepts::noexcept_nonblocking_queue<queue_type>);
   static_assert(flow::concepts::noexcept_nonblocking_queue<queue_type, int>);
-  static_assert(flow::concepts::blocking_queue<queue_type>);
-  static_assert(flow::concepts::blocking_queue<queue_type, int>);
+  static_assert(!flow::concepts::blocking_queue<queue_type>);
+  static_assert(!flow::concepts::blocking_queue<queue_type, int>);
   static_assert(!flow::concepts::noexcept_blocking_queue<queue_type>);
   static_assert(!flow::concepts::noexcept_blocking_queue<queue_type, int>);
   static_assert(!flow::concepts::cancellable_blocking_queue<queue_type>);

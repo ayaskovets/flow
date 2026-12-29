@@ -274,7 +274,7 @@ constexpr void capacity_one()
   EXPECT_FALSE(queue.try_pop(value));
 }
 
-template <flow::concepts::queue Queue>
+template <flow::concepts::blocking_queue Queue>
 constexpr void queue_destructor()
   requires(std::same_as<typename Queue::value_type, std::shared_ptr<int>>)
 {

@@ -15,7 +15,6 @@
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
 #include "../wait_policy.hpp"
@@ -95,7 +94,7 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
         writer_{.capacity{capacity},
                 .ring_buffer = [&] -> std::byte * {
                   if (!valid(capacity)) {
-                    swiss::throw_or_abort<std::invalid_argument>(
+                    throw std::invalid_argument(
                         "spsc_stream::spsc_stream(): invalid capacity");
                   }
                   return std::allocator_traits<allocator_type>::allocate(

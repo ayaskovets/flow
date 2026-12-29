@@ -11,7 +11,6 @@
 #include <swiss/functional.hpp>
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 namespace flow::streams {
 
@@ -81,7 +80,7 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> std::byte * {
           if (!valid(capacity)) {
-            swiss::throw_or_abort<std::invalid_argument>(
+            throw std::invalid_argument(
                 "unsafe_stream::unsafe_stream(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,
@@ -164,32 +163,6 @@ class unsafe_stream : public swiss::non_copyable, public swiss::non_movable {
     size_ -= bytes_popped;
     pop_from_ = next(pop_from_, bytes_popped);
     return bytes_popped;
-  }
-
-  /**
-   * @section Blocking callback-based public interface
-   */
- public:
-  template <typename Callback>
-  constexpr void push(std::size_t exact_size, Callback && callback)
-    requires(is_void_callback<Callback>)
-  {
-    if (exact_size > std::min(free(), *capacity_)) {
-      swiss::throw_or_abort<std::runtime_error>(
-          "unsafe_stream::push(): not enough space");
-    }
-    std::ignore = try_push(std::forward<Callback>(callback), exact_size);
-  }
-
-  template <typename Callback>
-  constexpr void pop(std::size_t exact_size, Callback && callback)
-    requires(is_void_callback<Callback> && is_nothrow_callback<Callback>)
-  {
-    if (exact_size > size()) {
-      swiss::throw_or_abort<std::runtime_error>(
-          "unsafe_stream::pop(): not enough data");
-    }
-    std::ignore = try_pop(std::forward<Callback>(callback), exact_size);
   }
 
   /**

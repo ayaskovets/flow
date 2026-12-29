@@ -39,7 +39,7 @@ TEST(msgbuf, unsafe_msgbuf) {
   static_assert(flow::concepts::msgbuf<msgbuf_type>);
   static_assert(flow::concepts::nonblocking_msgbuf<msgbuf_type>);
   static_assert(flow::concepts::noexcept_nonblocking_msgbuf<msgbuf_type>);
-  static_assert(flow::concepts::blocking_msgbuf<msgbuf_type>);
+  static_assert(!flow::concepts::blocking_msgbuf<msgbuf_type>);
   static_assert(!flow::concepts::noexcept_blocking_msgbuf<msgbuf_type>);
   static_assert(!flow::concepts::cancellable_blocking_msgbuf<msgbuf_type>);
   static_assert(

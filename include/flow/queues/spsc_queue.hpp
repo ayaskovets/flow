@@ -14,7 +14,6 @@
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
 #include <swiss/scope_exit.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
 #include "../wait_policy.hpp"
@@ -106,7 +105,7 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
         writer_{.capacity{capacity},
                 .ring_buffer = [&] -> aligned_entry_type * {
                   if (!valid(capacity)) {
-                    swiss::throw_or_abort<std::invalid_argument>(
+                    throw std::invalid_argument(
                         "spsc_queue::spsc_queue(): invalid capacity");
                   }
                   return std::allocator_traits<allocator_type>::allocate(

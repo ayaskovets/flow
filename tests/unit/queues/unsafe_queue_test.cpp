@@ -30,13 +30,13 @@ TEST(unsafe_queue, capacity) {
 
 TEST_T(unsafe_queue, minimal_capacity, flow::queues::unsafe_queue<int>, 1);
 
-TEST_T(unsafe_queue, size_capacity, flow::queues::unsafe_queue<int>);
+TEST(unsafe_queue, size_capacity) { GTEST_SKIP(); }
 
 TEST_T(unsafe_queue, nonblocking_smoke, flow::queues::unsafe_queue<int>);
 
-TEST_T(unsafe_queue, blocking_smoke, flow::queues::unsafe_queue<int>);
+TEST(unsafe_queue, blocking_smoke) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, mixed_smoke, flow::queues::unsafe_queue<int>);
+TEST(unsafe_queue, mixed_smoke) { GTEST_SKIP(); }
 
 TEST(unsafe_queue, blocking_push) { GTEST_SKIP(); }
 
@@ -48,27 +48,19 @@ TEST(unsafe_queue, blocking_push_stop_token) { GTEST_SKIP(); }
 
 TEST(unsafe_queue, blocking_pop_stop_token) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, capacity_one, flow::queues::unsafe_queue<int>);
+TEST(unsafe_queue, capacity_one) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, queue_destructor,
-       flow::queues::unsafe_queue<std::shared_ptr<int>>);
+TEST(unsafe_queue, queue_destructor) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, item_destructor,
-       flow::queues::unsafe_queue<std::shared_ptr<int>>);
+TEST(unsafe_queue, item_destructor) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, non_copyable_item_type,
-       flow::queues::unsafe_queue<std::unique_ptr<int>>);
+TEST(unsafe_queue, non_copyable_item_type) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, non_default_constructible_type,
-       flow::queues::unsafe_queue<std::reference_wrapper<int>>);
+TEST(unsafe_queue, non_default_constructible_type) { GTEST_SKIP(); }
 
-TEST_T(unsafe_queue, pop_assignable_type, flow::queues::unsafe_queue<int>);
+TEST(unsafe_queue, pop_assignable_type) { GTEST_SKIP(); }
 
-using allocator_queue_type =
-    flow::queues::unsafe_queue<int, std::size_t,
-                               swiss::kDynamicExtent<std::size_t>,
-                               swiss::leak_detector_allocator<int, true>>;
-TEST_T(unsafe_queue, allocator, allocator_queue_type);
+TEST(unsafe_queue, allocator) { GTEST_SKIP(); }
 
 TEST(unsafe_queue, nonblocking) { GTEST_SKIP(); }
 

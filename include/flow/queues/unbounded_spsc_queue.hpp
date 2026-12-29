@@ -17,7 +17,6 @@
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
 #include <swiss/scope_exit.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
 #include "../wait_policy.hpp"
@@ -172,7 +171,7 @@ class unbounded_spsc_queue : public swiss::non_copyable,
         writer_{.chunk_capacity{chunk_capacity}},
         reader_{.chunk_capacity = writer_.chunk_capacity} {
     if (!valid(chunk_capacity)) {
-      swiss::throw_or_abort<std::invalid_argument>(
+      throw std::invalid_argument(
           "unbounded_spsc_queue::unbounded_spsc_queue(): invalid "
           "chunk capacity");
     }

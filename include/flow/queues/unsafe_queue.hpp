@@ -8,7 +8,6 @@
 #include <swiss/ebo.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/scope_exit.hpp>
-#include <swiss/throw_or_abort.hpp>
 
 namespace flow::queues {
 
@@ -65,7 +64,7 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
         capacity_(capacity),
         ring_buffer_([&] -> pointer {
           if (!valid(capacity)) {
-            swiss::throw_or_abort<std::invalid_argument>(
+            throw std::invalid_argument(
                 "unsafe_queue::unsafe_queue(): invalid capacity");
           }
           return std::allocator_traits<allocator_type>::allocate(allocator_,
@@ -109,36 +108,6 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     requires(std::is_assignable_v<Arg &, value_type>)
   {
     return try_pop([&](pointer front) -> void {
-      swiss::scope_exit const scope_exit([&] noexcept -> void {
-        std::allocator_traits<allocator_type>::destroy(allocator_, front);
-      });
-      value = std::move(*front);
-    });
-  }
-
-  /**
-   * @section Blocking public interface
-   */
- public:
-  template <typename... Args>
-  constexpr void emplace(Args &&... args)
-    requires(std::constructible_from<value_type, Args...>)
-  {
-    push([&](pointer front) -> void {
-      std::allocator_traits<allocator_type>::construct(
-          allocator_, front, std::forward<Args>(args)...);
-    });
-  }
-
-  constexpr void push(const_reference value) { emplace(value); }
-
-  constexpr void push(value_type && value) { emplace(std::move(value)); }
-
-  template <typename Arg>
-  constexpr void pop(Arg & value)
-    requires(std::is_assignable_v<Arg &, value_type>)
-  {
-    pop([&](pointer front) -> void {
       swiss::scope_exit const scope_exit([&] noexcept -> void {
         std::allocator_traits<allocator_type>::destroy(allocator_, front);
       });
@@ -253,25 +222,6 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
     size_ -= 1;
     std::invoke(std::forward<Callback>(callback), ring_buffer_ + pop_from);
     return true;
-  }
-
- private:
-  template <typename Callback>
-  constexpr void push(Callback && callback)
-    requires(is_callback<Callback>)
-  {
-    if (!try_push(std::forward<Callback>(callback))) {
-      swiss::throw_or_abort<std::runtime_error>("unsafe_queue::push(): full");
-    }
-  }
-
-  template <typename Callback>
-  constexpr void pop(Callback && callback)
-    requires(is_callback<Callback>)
-  {
-    if (!try_pop(std::forward<Callback>(callback))) {
-      swiss::throw_or_abort<std::runtime_error>("unsafe_queue::pop(): empty");
-    }
   }
 };
 

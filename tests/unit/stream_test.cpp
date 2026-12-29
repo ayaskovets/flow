@@ -25,7 +25,7 @@ TEST(stream, unsafe_stream) {
   static_assert(flow::concepts::stream<stream_type>);
   static_assert(flow::concepts::nonblocking_stream<stream_type>);
   static_assert(flow::concepts::noexcept_nonblocking_stream<stream_type>);
-  static_assert(flow::concepts::blocking_stream<stream_type>);
+  static_assert(!flow::concepts::blocking_stream<stream_type>);
   static_assert(!flow::concepts::noexcept_blocking_stream<stream_type>);
   static_assert(!flow::concepts::cancellable_blocking_stream<stream_type>);
   static_assert(

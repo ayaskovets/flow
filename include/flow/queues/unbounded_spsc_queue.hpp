@@ -157,7 +157,6 @@ class unbounded_spsc_queue : public swiss::non_copyable,
     static_assert(
         valid(ChunkCapacity),
         "unbounded_spsc_queue::unbounded_spsc_queue(): invalid chunk capacity");
-
     writer_.chunk = allocate_chunk();
     reader_.chunk = writer_.chunk;
   }
@@ -420,11 +419,11 @@ class unbounded_spsc_queue : public swiss::non_copyable,
    */
  private:
   template <typename Callback>
-  static constexpr bool is_callback = std::invocable<Callback, Value *>;
+  static constexpr bool is_callback = std::invocable<Callback, value_type *>;
 
   template <typename Callback>
   static constexpr bool is_nothrow_callback =
-      std::is_nothrow_invocable_v<Callback, Value *>;
+      std::is_nothrow_invocable_v<Callback, value_type *>;
 
   /**
    * @section Private callback-based implementation
@@ -512,6 +511,9 @@ class unbounded_spsc_queue : public swiss::non_copyable,
       return false;
     }
 
+    /**
+     * @note Assume that push will always allocate a new chunk
+     */
     return try_push(std::forward<Callback>(callback));
   }
 

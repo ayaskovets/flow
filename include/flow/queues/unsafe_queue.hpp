@@ -184,11 +184,11 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
    */
  private:
   template <typename Callback>
-  static constexpr bool is_callback = std::invocable<Callback, Value *>;
+  static constexpr bool is_callback = std::invocable<Callback, value_type *>;
 
   template <typename Callback>
   static constexpr bool is_nothrow_callback =
-      std::is_nothrow_invocable_v<Callback, Value *>;
+      std::is_nothrow_invocable_v<Callback, value_type *>;
 
   /**
    * @section Private callback-based implementation

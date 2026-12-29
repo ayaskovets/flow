@@ -2,12 +2,12 @@
 
 #include <memory>
 #include <span>
-#include <stdexcept>
 
 #include <swiss/dynamic_extent.hpp>
 #include <swiss/ebo.hpp>
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
+#include <swiss/refined.hpp>
 
 namespace flow::msgbufs {
 
@@ -34,20 +34,20 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
       std::is_nothrow_invocable_v<T, std::span<std::byte>>;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return capacity >= sizeof(Index);
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
   using index_type     = Index;
   using allocator_type = Allocator;
-
-  /**
-   * @section Special member function helpers
-   */
- private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return capacity >= header_size();
-  }
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member functions
@@ -63,19 +63,13 @@ class unsafe_msgbuf : public swiss::non_copyable, public swiss::non_movable {
                   "unsafe_msgbuf::unsafe_msgbuf(): invalid capacity");
   }
 
-  explicit constexpr unsafe_msgbuf(index_type capacity,
+  explicit constexpr unsafe_msgbuf(refined_capacity_type capacity,
                                    allocator_type allocator = allocator_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
-        capacity_(capacity),
-        ring_buffer_([&] -> std::byte * {
-          if (!valid(capacity)) {
-            throw std::invalid_argument(
-                "unsafe_msgbuf::unsafe_msgbuf(): invalid capacity");
-          }
-          return std::allocator_traits<allocator_type>::allocate(allocator_,
-                                                                 capacity);
-        }()) {}
+        capacity_(*capacity),
+        ring_buffer_(std::allocator_traits<allocator_type>::allocate(
+            allocator_, *capacity)) {}
 
   constexpr ~unsafe_msgbuf() noexcept {
     std::allocator_traits<allocator_type>::deallocate(allocator_, ring_buffer_,

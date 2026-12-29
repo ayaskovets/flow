@@ -20,34 +20,40 @@ namespace tests::unit::templates {
 template <flow::concepts::queue T>
 constexpr void minimal_capacity(std::size_t capacity) {
   for (std::size_t i = 0; i < capacity; ++i) {
-    EXPECT_ANY_THROW((T(i)));
+    auto const value = T::refined_capacity_type::construct(
+        static_cast<typename T::index_type>(i));
+    EXPECT_FALSE(value.has_value());
   }
-  EXPECT_NO_THROW((T(capacity)));
+  auto const value = T::refined_capacity_type::construct(
+      static_cast<typename T::index_type>(capacity));
+  ASSERT_TRUE(value.has_value());
+  T const object(*value);
+  EXPECT_EQ(object.capacity(), capacity);
 }
 
 template <flow::concepts::blocking_queue Queue>
 constexpr void size_capacity() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(8);
 
   typename Queue::value_type value{};
   Queue queue(kCapacity);
 
   EXPECT_EQ(queue.size(), 0);
-  EXPECT_EQ(queue.capacity(), kCapacity);
+  EXPECT_EQ(queue.capacity(), *kCapacity);
 
   queue.push(value);
   queue.emplace();
   EXPECT_EQ(queue.size(), 2);
-  EXPECT_EQ(queue.capacity(), kCapacity);
+  EXPECT_EQ(queue.capacity(), *kCapacity);
 
-  for (std::size_t i = 0; i < kCapacity * kCapacity * 2; ++i) {
+  for (std::size_t i = 0; i < *kCapacity * *kCapacity * 2; ++i) {
     queue.emplace();
     EXPECT_EQ(queue.size(), 3);
-    EXPECT_EQ(queue.capacity(), kCapacity);
+    EXPECT_EQ(queue.capacity(), *kCapacity);
 
     queue.pop(value);
     EXPECT_EQ(queue.size(), 2);
-    EXPECT_EQ(queue.capacity(), kCapacity);
+    EXPECT_EQ(queue.capacity(), *kCapacity);
   }
 
   queue.clear();
@@ -59,7 +65,7 @@ template <flow::concepts::nonblocking_queue Queue>
 constexpr void nonblocking_smoke()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 4;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(4);
 
   int value{};
   Queue queue(kCapacity);
@@ -91,7 +97,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void blocking_smoke()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 4;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(4);
 
   int value{};
   Queue queue(kCapacity);
@@ -121,7 +127,7 @@ constexpr void mixed_smoke()
            flow::concepts::nonblocking_queue<Queue> &&
            std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   int value{};
   Queue queue(kCapacity);
@@ -162,7 +168,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void blocking_push()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   Queue queue(kCapacity);
 
@@ -186,7 +192,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void blocking_pop()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   Queue queue(kCapacity);
 
@@ -199,7 +205,7 @@ constexpr void blocking_pop()
 
 template <flow::concepts::cancellable_blocking_queue Queue>
 constexpr void stop_token_noop() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   typename Queue::value_type value{};
   Queue queue(kCapacity);
@@ -221,7 +227,7 @@ constexpr void stop_token_noop() {
 
 template <flow::concepts::cancellable_blocking_queue Queue>
 constexpr void blocking_push_stop_token() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   Queue queue(kCapacity);
 
@@ -236,7 +242,7 @@ constexpr void blocking_push_stop_token() {
 
 template <flow::concepts::cancellable_blocking_queue Queue>
 constexpr void blocking_pop_stop_token() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   typename Queue::value_type value{};
   Queue queue(kCapacity);
@@ -253,7 +259,7 @@ template <flow::concepts::queue Queue>
 constexpr void capacity_one()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 1;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(1);
 
   int value{};
   Queue queue(kCapacity);
@@ -278,7 +284,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void queue_destructor()
   requires(std::same_as<typename Queue::value_type, std::shared_ptr<int>>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   std::shared_ptr<int> const value = std::make_shared<int>();
 
@@ -299,7 +305,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void item_destructor()
   requires(std::same_as<typename Queue::value_type, std::shared_ptr<int>>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   std::shared_ptr<int> value = std::make_shared<int>();
   Queue queue(kCapacity);
@@ -324,7 +330,7 @@ template <flow::concepts::queue Queue>
 constexpr void non_copyable_item_type()
   requires(std::same_as<typename Queue::value_type, std::unique_ptr<int>>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   std::unique_ptr<int> value{};
   Queue queue(kCapacity);
@@ -341,7 +347,7 @@ constexpr void non_default_constructible_type()
   requires(
       std::same_as<typename Queue::value_type, std::reference_wrapper<int>>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   int value{};
   std::reference_wrapper<int> ref(value);
@@ -358,7 +364,7 @@ template <flow::concepts::queue Queue>
 constexpr void pop_assignable_type()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   std::int64_t value{};
   Queue queue(kCapacity);
@@ -378,7 +384,7 @@ template <flow::concepts::blocking_queue Queue>
 constexpr void allocator()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
 
   swiss::leak_detector_allocator<typename Queue::allocator_type::value_type,
                                  true>
@@ -416,7 +422,8 @@ constexpr void nonblocking(auto const & param)
 {
   auto const & [items_size, queue_capacity, producers, consumers] = param;
 
-  Queue queue(static_cast<typename Queue::index_type>(queue_capacity));
+  Queue queue(*Queue::refined_capacity_type::construct(
+      static_cast<typename Queue::index_type>(queue_capacity)));
   std::latch latch(static_cast<std::ptrdiff_t>(producers + consumers));
 
   std::vector<int> const pushed_items =
@@ -469,7 +476,8 @@ constexpr void blocking(auto const & param)
 {
   auto const & [items_size, queue_capacity, producers, consumers] = param;
 
-  Queue queue(static_cast<typename Queue::index_type>(queue_capacity));
+  Queue queue(*Queue::refined_capacity_type::construct(
+      static_cast<typename Queue::index_type>(queue_capacity)));
   std::latch latch(static_cast<std::ptrdiff_t>(producers + consumers));
 
   std::vector<int> const pushed_items =
@@ -516,7 +524,7 @@ constexpr void blocking(auto const & param)
 
 template <flow::concepts::queue Queue>
 constexpr void queued_producers_nonblocking() {
-  constexpr std::size_t kCapacity  = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
   constexpr std::size_t kProducers = 16;
 
   Queue queue(kCapacity);
@@ -543,7 +551,7 @@ constexpr void queued_producers_nonblocking() {
 
 template <flow::concepts::blocking_queue Queue>
 constexpr void queued_producers_blocking() {
-  constexpr std::size_t kCapacity  = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
   constexpr std::size_t kProducers = 16;
 
   Queue queue(kCapacity);
@@ -570,7 +578,7 @@ constexpr void queued_producers_blocking() {
 
 template <flow::concepts::nonblocking_queue Queue>
 constexpr void queued_consumers_nonblocking() {
-  constexpr std::size_t kCapacity  = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
   constexpr std::size_t kConsumers = 16;
 
   Queue queue(kCapacity);
@@ -594,7 +602,7 @@ constexpr void queued_consumers_nonblocking() {
 
 template <flow::concepts::queue Queue>
 constexpr void queued_consumers_blocking() {
-  constexpr std::size_t kCapacity  = 2;
+  constexpr auto kCapacity = *Queue::refined_capacity_type::construct(2);
   constexpr std::size_t kConsumers = 16;
 
   Queue queue(kCapacity);
@@ -620,7 +628,7 @@ template <flow::concepts::nonblocking_queue Queue>
 constexpr void rollover()
   requires(std::same_as<typename Queue::value_type, int>)
 {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity        = *Queue::refined_capacity_type::construct(8);
   constexpr std::size_t kRepeats  = 3;
 
   int value{};

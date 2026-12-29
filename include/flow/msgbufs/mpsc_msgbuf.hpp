@@ -4,7 +4,6 @@
 #include <memory>
 #include <new>
 #include <span>
-#include <stdexcept>
 #include <stop_token>
 
 #include <swiss/dynamic_extent.hpp>
@@ -13,6 +12,7 @@
 #include <swiss/memory.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/refined.hpp>
 
 #include "../backoff_policies/noop_backoff_policy.hpp"
 #include "../backoff_policy.hpp"
@@ -51,6 +51,15 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   using block_type = Index;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return swiss::is_power_of_two_gt(capacity,
+                                     static_cast<Index>(2 * sizeof(Index) - 1));
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
@@ -59,16 +68,7 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
       std::allocator_traits<Allocator>::template rebind_alloc<block_type>;
   using wait_policy_type    = WaitPolicy;
   using backoff_policy_type = BackoffPolicy;
-
-  /**
-   * @section Special member function helpers
-   */
- private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return swiss::is_power_of_two_gt(
-        capacity, static_cast<index_type>(header_size() - 1));
-  }
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member functions
@@ -91,22 +91,17 @@ class mpsc_msgbuf : public swiss::non_copyable, public swiss::non_movable {
   }
 
   explicit constexpr mpsc_msgbuf(
-      index_type capacity, allocator_type allocator = allocator_type(),
+      refined_capacity_type capacity,
+      allocator_type allocator           = allocator_type(),
       wait_policy_type wait_policy       = wait_policy_type(),
       backoff_policy_type backoff_policy = backoff_policy_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
         wait_policy_(std::move(wait_policy)),
         backoff_policy_(std::move(backoff_policy)),
-        capacity_(capacity),
-        ring_buffer_([&] -> block_type * {
-          if (!valid(capacity)) {
-            throw std::invalid_argument(
-                "mpsc_msgbuf::mpsc_msgbuf(): invalid capacity");
-          }
-          return std::allocator_traits<allocator_type>::allocate(allocator_,
-                                                                 size_blocks());
-        }()) {
+        capacity_(*capacity),
+        ring_buffer_(std::allocator_traits<allocator_type>::allocate(
+            allocator_, size_blocks())) {
     std::uninitialized_fill_n(ring_buffer_, size_blocks(), 0);
   }
 

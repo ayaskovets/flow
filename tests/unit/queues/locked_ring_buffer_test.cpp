@@ -28,8 +28,13 @@ TEST(locked_ring_buffer, capacity) {
   EXPECT_EQ((flow::queues::locked_ring_buffer<std::string, std::size_t, 64>()
                  .capacity()),
             64);
-  EXPECT_EQ(flow::queues::locked_ring_buffer<std::string>(128).capacity(), 128);
-  EXPECT_EQ(flow::queues::locked_ring_buffer<std::string>(64).capacity(), 64);
+  using queue_type = flow::queues::locked_ring_buffer<std::string>;
+  EXPECT_EQ(
+      queue_type(*queue_type::refined_capacity_type::construct(128)).capacity(),
+      128);
+  EXPECT_EQ(
+      queue_type(*queue_type::refined_capacity_type::construct(64)).capacity(),
+      64);
 }
 
 TEST_T(locked_ring_buffer, minimal_capacity,

@@ -26,9 +26,16 @@ constexpr void nonblocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Stream::refined_capacity_type::construct(
+      static_cast<typename Stream::index_type>(stream_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid stream capacity");
+    return;
+  }
+
   static std::optional<Stream> stream;
   if (state.thread_index() == 0) {
-    stream.emplace(static_cast<std::size_t>(stream_capacity));
+    stream.emplace(*capacity);
   }
 
   std::int64_t bytes      = 0;
@@ -80,9 +87,16 @@ constexpr void blocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Stream::refined_capacity_type::construct(
+      static_cast<typename Stream::index_type>(stream_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid stream capacity");
+    return;
+  }
+
   static std::optional<Stream> stream;
   if (state.thread_index() == 0) {
-    stream.emplace(static_cast<std::size_t>(stream_capacity));
+    stream.emplace(*capacity);
   }
 
   std::int64_t bytes = 0;

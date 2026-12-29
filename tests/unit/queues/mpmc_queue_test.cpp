@@ -30,8 +30,13 @@ TEST(mpmc_queue, capacity) {
   EXPECT_EQ(
       (flow::queues::mpmc_queue<std::string, std::size_t, 64>().capacity()),
       64);
-  EXPECT_EQ(flow::queues::mpmc_queue<std::string>(128).capacity(), 128);
-  EXPECT_EQ(flow::queues::mpmc_queue<std::string>(64).capacity(), 64);
+  using queue_type = flow::queues::mpmc_queue<std::string>;
+  EXPECT_EQ(
+      queue_type(*queue_type::refined_capacity_type::construct(128)).capacity(),
+      128);
+  EXPECT_EQ(
+      queue_type(*queue_type::refined_capacity_type::construct(64)).capacity(),
+      64);
 }
 
 TEST_T(mpmc_queue, minimal_capacity, flow::queues::mpmc_queue<int>, 2);

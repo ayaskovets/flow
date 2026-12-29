@@ -5,7 +5,6 @@
 #include <memory>
 #include <new>
 #include <span>
-#include <stdexcept>
 #include <stop_token>
 
 #include <swiss/concepts.hpp>
@@ -15,6 +14,7 @@
 #include <swiss/math.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/refined.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
 #include "../wait_policy.hpp"
@@ -52,21 +52,21 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
                                   std::span<std::byte>>;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return swiss::is_power_of_two(capacity);
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
   using index_type       = Index;
   using allocator_type   = Allocator;
   using wait_policy_type = WaitPolicy;
-
-  /**
-   * @section Special member function helpers
-   */
- private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return swiss::is_power_of_two(capacity);
-  }
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member functions
@@ -86,20 +86,15 @@ class spsc_stream : public swiss::non_copyable, public swiss::non_movable {
   }
 
   explicit constexpr spsc_stream(
-      index_type capacity, allocator_type allocator = allocator_type(),
+      refined_capacity_type capacity,
+      allocator_type allocator     = allocator_type(),
       wait_policy_type wait_policy = wait_policy_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
         wait_policy_(std::move(wait_policy)),
-        writer_{.capacity{capacity},
-                .ring_buffer = [&] -> std::byte * {
-                  if (!valid(capacity)) {
-                    throw std::invalid_argument(
-                        "spsc_stream::spsc_stream(): invalid capacity");
-                  }
-                  return std::allocator_traits<allocator_type>::allocate(
-                      allocator_, capacity);
-                }()},
+        writer_{.capacity{*capacity},
+                .ring_buffer = std::allocator_traits<allocator_type>::allocate(
+                    allocator_, *capacity)},
         reader_{.capacity    = writer_.capacity,
                 .ring_buffer = writer_.ring_buffer} {}
 

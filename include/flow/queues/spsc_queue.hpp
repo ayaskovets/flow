@@ -3,7 +3,6 @@
 #include <atomic>
 #include <memory>
 #include <new>
-#include <stdexcept>
 #include <stop_token>
 #include <type_traits>
 
@@ -13,6 +12,7 @@
 #include <swiss/manual_lifetime.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/refined.hpp>
 #include <swiss/scope_exit.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
@@ -40,6 +40,14 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
   using aligned_entry_type = swiss::aligned<entry_type, Alignment>;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return swiss::is_power_of_two(capacity);
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
@@ -52,16 +60,12 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
   using allocator_type  = std::allocator_traits<
        Allocator>::template rebind_alloc<aligned_entry_type>;
   using wait_policy_type = WaitPolicy;
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member function helpers
    */
  private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return swiss::is_power_of_two(capacity);
-  }
-
   constexpr void initialize() noexcept {
     for (index_type index = 0; index < *writer_.capacity; ++index) {
       std::allocator_traits<allocator_type>::construct(
@@ -97,20 +101,15 @@ class spsc_queue : public swiss::non_copyable, public swiss::non_movable {
   }
 
   explicit constexpr spsc_queue(
-      index_type capacity, allocator_type allocator = allocator_type(),
+      refined_capacity_type capacity,
+      allocator_type allocator     = allocator_type(),
       wait_policy_type wait_policy = wait_policy_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
         wait_policy_(std::move(wait_policy)),
-        writer_{.capacity{capacity},
-                .ring_buffer = [&] -> aligned_entry_type * {
-                  if (!valid(capacity)) {
-                    throw std::invalid_argument(
-                        "spsc_queue::spsc_queue(): invalid capacity");
-                  }
-                  return std::allocator_traits<allocator_type>::allocate(
-                      allocator_, capacity);
-                }()},
+        writer_{.capacity{*capacity},
+                .ring_buffer = std::allocator_traits<allocator_type>::allocate(
+                    allocator_, *capacity)},
         reader_{.capacity    = writer_.capacity,
                 .ring_buffer = writer_.ring_buffer} {
     initialize();

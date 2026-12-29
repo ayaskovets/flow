@@ -25,9 +25,16 @@ constexpr void nonblocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Queue::refined_capacity_type::construct(
+      static_cast<typename Queue::index_type>(queue_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid queue capacity");
+    return;
+  }
+
   static std::optional<Queue> queue;
   if (state.thread_index() == 0) {
-    queue.emplace(static_cast<std::size_t>(queue_capacity));
+    queue.emplace(*capacity);
   }
 
   std::int64_t items = 0;
@@ -82,9 +89,16 @@ constexpr void blocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Queue::refined_capacity_type::construct(
+      static_cast<typename Queue::index_type>(queue_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid queue capacity");
+    return;
+  }
+
   static std::optional<Queue> queue;
   if (state.thread_index() == 0) {
-    queue.emplace(static_cast<std::size_t>(queue_capacity));
+    queue.emplace(*capacity);
   }
 
   if (state.thread_index() < producers) {

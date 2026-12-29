@@ -26,9 +26,16 @@ constexpr void nonblocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Msgbuf::refined_capacity_type::construct(
+      static_cast<typename Msgbuf::index_type>(msgbuf_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid message buffer capacity");
+    return;
+  }
+
   static std::optional<Msgbuf> msgbuf;
   if (state.thread_index() == 0) {
-    msgbuf.emplace(static_cast<std::size_t>(msgbuf_capacity));
+    msgbuf.emplace(*capacity);
   }
 
   std::int64_t bytes      = 0;
@@ -80,9 +87,16 @@ constexpr void blocking_throughput(benchmark::State & state) {
     return;
   }
 
+  auto const capacity = Msgbuf::refined_capacity_type::construct(
+      static_cast<typename Msgbuf::index_type>(msgbuf_capacity));
+  if (!capacity.has_value()) {
+    state.SkipWithError("Invalid message buffer capacity");
+    return;
+  }
+
   static std::optional<Msgbuf> msgbuf;
   if (state.thread_index() == 0) {
-    msgbuf.emplace(static_cast<std::size_t>(msgbuf_capacity));
+    msgbuf.emplace(*capacity);
   }
 
   std::int64_t bytes = 0;

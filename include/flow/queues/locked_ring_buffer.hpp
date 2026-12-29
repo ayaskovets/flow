@@ -3,7 +3,6 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
-#include <stdexcept>
 #include <stop_token>
 #include <type_traits>
 
@@ -13,6 +12,7 @@
 #include <swiss/manual_lifetime.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/refined.hpp>
 #include <swiss/scope_exit.hpp>
 
 namespace flow::queues {
@@ -41,6 +41,14 @@ class locked_ring_buffer : public swiss::non_copyable,
   using aligned_entry_type = swiss::aligned<entry_type, Alignment>;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return swiss::is_power_of_two(capacity);
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
@@ -52,16 +60,12 @@ class locked_ring_buffer : public swiss::non_copyable,
   using index_type      = Index;
   using allocator_type  = std::allocator_traits<
        Allocator>::template rebind_alloc<aligned_entry_type>;
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member function helpers
    */
  private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return swiss::is_power_of_two(capacity);
-  }
-
   constexpr void initialize() noexcept {
     for (index_type index = 0; index < *capacity_; ++index) {
       std::allocator_traits<allocator_type>::construct(allocator_,
@@ -92,18 +96,13 @@ class locked_ring_buffer : public swiss::non_copyable,
   }
 
   explicit constexpr locked_ring_buffer(
-      index_type capacity, allocator_type allocator = allocator_type())
+      refined_capacity_type capacity,
+      allocator_type allocator = allocator_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
-        capacity_(capacity),
-        ring_buffer_([&] -> aligned_entry_type * {
-          if (!valid(capacity)) {
-            throw std::invalid_argument(
-                "locked_ring_buffer::locked_ring_buffer(): invalid capacity");
-          }
-          return std::allocator_traits<allocator_type>::allocate(allocator_,
-                                                                 capacity);
-        }()) {
+        capacity_(*capacity),
+        ring_buffer_(std::allocator_traits<allocator_type>::allocate(
+            allocator_, *capacity)) {
     initialize();
   }
 

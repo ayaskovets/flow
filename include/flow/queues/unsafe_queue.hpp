@@ -1,12 +1,12 @@
 #pragma once
 
 #include <memory>
-#include <stdexcept>
 #include <type_traits>
 
 #include <swiss/dynamic_extent.hpp>
 #include <swiss/ebo.hpp>
 #include <swiss/mixins.hpp>
+#include <swiss/refined.hpp>
 #include <swiss/scope_exit.hpp>
 
 namespace flow::queues {
@@ -23,6 +23,14 @@ template <std::destructible Value, std::unsigned_integral Index = std::size_t,
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index capacity) noexcept -> bool {
+    return capacity > 0;
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
@@ -33,15 +41,7 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
   using const_pointer   = Value const *;
   using index_type      = Index;
   using allocator_type  = Allocator;
-
-  /**
-   * @section Special member function helpers
-   */
- private:
-  [[nodiscard]] static constexpr auto valid(index_type capacity) noexcept
-      -> bool {
-    return capacity > 0;
-  }
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member functions
@@ -57,19 +57,13 @@ class unsafe_queue : public swiss::non_copyable, public swiss::non_movable {
                   "unsafe_queue::unsafe_queue(): invalid capacity");
   }
 
-  explicit constexpr unsafe_queue(index_type capacity,
+  explicit constexpr unsafe_queue(refined_capacity_type capacity,
                                   allocator_type allocator = allocator_type())
     requires(Capacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
-        capacity_(capacity),
-        ring_buffer_([&] -> pointer {
-          if (!valid(capacity)) {
-            throw std::invalid_argument(
-                "unsafe_queue::unsafe_queue(): invalid capacity");
-          }
-          return std::allocator_traits<allocator_type>::allocate(allocator_,
-                                                                 capacity);
-        }()) {}
+        capacity_(*capacity),
+        ring_buffer_(std::allocator_traits<allocator_type>::allocate(
+            allocator_, *capacity)) {}
 
   constexpr ~unsafe_queue() noexcept {
     clear();

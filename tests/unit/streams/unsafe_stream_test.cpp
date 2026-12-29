@@ -20,8 +20,13 @@ TEST(unsafe_stream, size) {
 TEST(unsafe_stream, capacity) {
   EXPECT_EQ((flow::streams::unsafe_stream<std::size_t, 128>().capacity()), 128);
   EXPECT_EQ((flow::streams::unsafe_stream<std::size_t, 64>().capacity()), 64);
-  EXPECT_EQ(flow::streams::unsafe_stream<>(128).capacity(), 128);
-  EXPECT_EQ(flow::streams::unsafe_stream<>(64).capacity(), 64);
+  using stream_type = flow::streams::unsafe_stream<>;
+  EXPECT_EQ(stream_type(*stream_type::refined_capacity_type::construct(128))
+                .capacity(),
+            128);
+  EXPECT_EQ(stream_type(*stream_type::refined_capacity_type::construct(64))
+                .capacity(),
+            64);
 }
 
 TEST_T(unsafe_stream, minimal_capacity, flow::streams::unsafe_stream<>, 1);

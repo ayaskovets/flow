@@ -24,8 +24,13 @@ TEST(spsc_stream, size) {
 TEST(spsc_stream, capacity) {
   EXPECT_EQ((flow::streams::spsc_stream<std::size_t, 128>().capacity()), 128);
   EXPECT_EQ((flow::streams::spsc_stream<std::size_t, 64>().capacity()), 64);
-  EXPECT_EQ(flow::streams::spsc_stream<>(128).capacity(), 128);
-  EXPECT_EQ(flow::streams::spsc_stream<>(64).capacity(), 64);
+  using stream_type = flow::streams::spsc_stream<>;
+  EXPECT_EQ(stream_type(*stream_type::refined_capacity_type::construct(128))
+                .capacity(),
+            128);
+  EXPECT_EQ(stream_type(*stream_type::refined_capacity_type::construct(64))
+                .capacity(),
+            64);
 }
 
 TEST_T(spsc_stream, minimal_capacity, flow::streams::spsc_stream<>, 1);

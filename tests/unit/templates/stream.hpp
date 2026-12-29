@@ -6,6 +6,7 @@
 #include <atomic>
 #include <latch>
 #include <limits>
+#include <stdexcept>
 #include <stop_token>
 #include <thread>
 #include <vector>
@@ -19,33 +20,39 @@ namespace tests::unit::templates {
 template <flow::concepts::stream T>
 constexpr void minimal_capacity(std::size_t capacity) {
   for (std::size_t i = 0; i < capacity; ++i) {
-    EXPECT_ANY_THROW((T(i)));
+    auto const value = T::refined_capacity_type::construct(
+        static_cast<typename T::index_type>(i));
+    EXPECT_FALSE(value.has_value());
   }
-  EXPECT_NO_THROW((T(capacity)));
+  auto const value = T::refined_capacity_type::construct(
+      static_cast<typename T::index_type>(capacity));
+  ASSERT_TRUE(value.has_value());
+  T const object(*value);
+  EXPECT_EQ(object.capacity(), capacity);
 }
 
 template <flow::concepts::blocking_stream Stream>
 constexpr void size_capacity() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   std::vector<std::byte> bytes(2);
   Stream stream(kCapacity);
 
   EXPECT_EQ(stream.size(), 0);
-  EXPECT_EQ(stream.capacity(), kCapacity);
+  EXPECT_EQ(stream.capacity(), *kCapacity);
 
   stream.push(std::vector(4, std::byte(0)));
   EXPECT_EQ(stream.size(), 4);
-  EXPECT_EQ(stream.capacity(), kCapacity);
+  EXPECT_EQ(stream.capacity(), *kCapacity);
 
-  for (std::size_t i = 0; i < kCapacity * kCapacity * 2; ++i) {
+  for (std::size_t i = 0; i < *kCapacity * *kCapacity * 2; ++i) {
     stream.push(std::vector(2, std::byte(0)));
     EXPECT_EQ(stream.size(), 6);
-    EXPECT_EQ(stream.capacity(), kCapacity);
+    EXPECT_EQ(stream.capacity(), *kCapacity);
 
     stream.pop(bytes);
     EXPECT_EQ(stream.size(), 4);
-    EXPECT_EQ(stream.capacity(), kCapacity);
+    EXPECT_EQ(stream.capacity(), *kCapacity);
   }
 
   stream.clear();
@@ -55,7 +62,7 @@ constexpr void size_capacity() {
 
 template <flow::concepts::nonblocking_stream Stream>
 constexpr void nonblocking_smoke() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   std::vector<std::byte> bytes(2);
   Stream stream(kCapacity);
@@ -80,7 +87,7 @@ constexpr void nonblocking_smoke() {
 
 template <flow::concepts::blocking_stream Stream>
 constexpr void blocking_smoke() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   std::vector<std::byte> bytes(2);
   Stream stream(kCapacity);
@@ -104,7 +111,7 @@ constexpr void mixed_smoke()
   requires(flow::concepts::blocking_stream<Stream> &&
            flow::concepts::nonblocking_stream<Stream>)
 {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   std::array<std::byte, 2> bytes{};
   Stream stream(kCapacity);
@@ -143,7 +150,7 @@ constexpr void mixed_smoke()
 
 template <flow::concepts::blocking_stream Stream>
 constexpr void blocking_push() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   Stream stream(kCapacity);
 
@@ -169,7 +176,7 @@ constexpr void blocking_pop()
   requires(flow::concepts::blocking_stream<Stream> &&
            flow::concepts::nonblocking_stream<Stream>)
 {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(2);
 
   Stream stream(kCapacity);
 
@@ -184,7 +191,7 @@ constexpr void blocking_pop()
 
 template <flow::concepts::cancellable_blocking_stream Stream>
 constexpr void stop_token_noop() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(2);
 
   std::array<std::byte, 1> bytes{};
   Stream stream(kCapacity);
@@ -206,7 +213,7 @@ constexpr void stop_token_noop() {
 
 template <flow::concepts::cancellable_blocking_stream Stream>
 constexpr void blocking_push_stop_token() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(2);
 
   Stream stream(kCapacity);
 
@@ -219,7 +226,7 @@ constexpr void blocking_push_stop_token() {
 
 template <flow::concepts::cancellable_blocking_stream Stream>
 constexpr void blocking_pop_stop_token() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(2);
 
   std::array<std::byte, 2> bytes{};
   Stream stream(kCapacity);
@@ -234,7 +241,7 @@ constexpr void blocking_pop_stop_token() {
 
 template <flow::concepts::blocking_stream Stream>
 constexpr void allocator() {
-  constexpr std::size_t kCapacity = 2;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(2);
 
   swiss::leak_detector_allocator<typename Stream::allocator_type::value_type,
                                  true>
@@ -258,7 +265,8 @@ constexpr void nonblocking(auto const & param) {
   std::size_t const consumer_bytes =
       std::max<std::size_t>(1, stream_capacity / 7);
 
-  Stream stream(static_cast<typename Stream::index_type>(stream_capacity));
+  Stream stream(*Stream::refined_capacity_type::construct(
+      static_cast<typename Stream::index_type>(stream_capacity)));
   std::latch latch(static_cast<std::ptrdiff_t>(producers + consumers));
 
   std::vector<std::atomic<std::size_t>> pushed_byte_counts(
@@ -329,7 +337,8 @@ constexpr void blocking(auto const & param) {
   std::size_t const consumer_bytes =
       std::max<std::size_t>(1, stream_capacity / 7);
 
-  Stream stream(static_cast<typename Stream::index_type>(stream_capacity));
+  Stream stream(*Stream::refined_capacity_type::construct(
+      static_cast<typename Stream::index_type>(stream_capacity)));
   std::latch latch(static_cast<std::ptrdiff_t>(producers + consumers));
 
   std::vector<std::atomic<std::size_t>> pushed_byte_counts(
@@ -387,7 +396,7 @@ constexpr void blocking(auto const & param) {
 
 template <flow::concepts::nonblocking_stream Stream>
 constexpr void rollover() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
   constexpr std::size_t kRepeats  = 3;
 
   std::array<std::byte, 3> bytes{};
@@ -407,7 +416,7 @@ constexpr void rollover() {
 
 template <flow::concepts::nonblocking_stream Stream>
 constexpr void nonblocking_callback() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   Stream stream(kCapacity);
 
@@ -453,7 +462,7 @@ constexpr void nonblocking_callback() {
 
 template <flow::concepts::blocking_stream Stream>
 constexpr void blocking_callback() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   Stream stream(kCapacity);
 
@@ -493,7 +502,7 @@ constexpr void blocking_callback() {
 
 template <flow::concepts::nonblocking_stream Stream>
 constexpr void exception_callback() {
-  constexpr std::size_t kCapacity = 32;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(32);
 
   Stream stream(kCapacity);
 
@@ -525,15 +534,15 @@ constexpr void exception_callback() {
 
 template <typename Stream>
 constexpr void input_validation() {
-  constexpr std::size_t kCapacity = 8;
+  constexpr auto kCapacity = *Stream::refined_capacity_type::construct(8);
 
   std::array<std::byte, 0> empty_bytes{};
-  std::array<std::byte, kCapacity + 1> overflow_bytes{};
+  std::array<std::byte, *kCapacity + 1> overflow_bytes{};
   Stream stream(kCapacity);
 
   if constexpr (flow::concepts::nonblocking_stream<Stream>) {
-    EXPECT_EQ(stream.try_push(overflow_bytes), kCapacity);
-    EXPECT_EQ(stream.try_pop(overflow_bytes), kCapacity);
+    EXPECT_EQ(stream.try_push(overflow_bytes), *kCapacity);
+    EXPECT_EQ(stream.try_pop(overflow_bytes), *kCapacity);
 
     EXPECT_EQ(stream.try_push(empty_bytes), 0);
     EXPECT_EQ(stream.try_pop(empty_bytes), 0);

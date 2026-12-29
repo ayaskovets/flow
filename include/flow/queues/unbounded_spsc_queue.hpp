@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <memory>
 #include <new>
-#include <stdexcept>
 #include <stop_token>
 #include <type_traits>
 #include <utility>
@@ -16,6 +15,7 @@
 #include <swiss/memory.hpp>
 #include <swiss/mixins.hpp>
 #include <swiss/predicates.hpp>
+#include <swiss/refined.hpp>
 #include <swiss/scope_exit.hpp>
 
 #include "../wait_policies/noop_wait_policy.hpp"
@@ -58,6 +58,14 @@ class unbounded_spsc_queue : public swiss::non_copyable,
       swiss::align_up(sizeof(chunk_tail), Alignment) / Alignment;
 
   /**
+   * @section Capacity validation
+   */
+ private:
+  [[nodiscard]] static constexpr auto valid(Index size) noexcept -> bool {
+    return swiss::is_power_of_two(size);
+  }
+
+  /**
    * @section Public type aliases
    */
  public:
@@ -70,15 +78,12 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   using allocator_type  = std::allocator_traits<
        Allocator>::template rebind_alloc<aligned_entry_type>;
   using wait_policy_type = WaitPolicy;
+  using refined_capacity_type = swiss::refined<index_type, valid>;
 
   /**
    * @section Special member function helpers
    */
  private:
-  [[nodiscard]] static constexpr auto valid(index_type size) noexcept -> bool {
-    return swiss::is_power_of_two(size);
-  }
-
   [[nodiscard]] constexpr auto allocate_chunk() -> aligned_entry_type * {
     aligned_entry_type * const chunk =
         std::allocator_traits<allocator_type>::allocate(
@@ -162,18 +167,14 @@ class unbounded_spsc_queue : public swiss::non_copyable,
   }
 
   explicit constexpr unbounded_spsc_queue(
-      index_type chunk_capacity, allocator_type allocator = allocator_type(),
+      refined_capacity_type chunk_capacity,
+      allocator_type allocator     = allocator_type(),
       wait_policy_type wait_policy = wait_policy_type())
     requires(ChunkCapacity == swiss::kDynamicExtent<index_type>)
       : allocator_(std::move(allocator)),
         wait_policy_(std::move(wait_policy)),
-        writer_{.chunk_capacity{chunk_capacity}},
+        writer_{.chunk_capacity{*chunk_capacity}},
         reader_{.chunk_capacity = writer_.chunk_capacity} {
-    if (!valid(chunk_capacity)) {
-      throw std::invalid_argument(
-          "unbounded_spsc_queue::unbounded_spsc_queue(): invalid "
-          "chunk capacity");
-    }
     writer_.chunk = allocate_chunk();
     reader_.chunk = writer_.chunk;
   }

@@ -20,8 +20,13 @@ TEST(unsafe_msgbuf, size) {
 TEST(unsafe_msgbuf, capacity) {
   EXPECT_EQ((flow::msgbufs::unsafe_msgbuf<std::size_t, 128>().capacity()), 128);
   EXPECT_EQ((flow::msgbufs::unsafe_msgbuf<std::size_t, 64>().capacity()), 64);
-  EXPECT_EQ(flow::msgbufs::unsafe_msgbuf<>(128).capacity(), 128);
-  EXPECT_EQ(flow::msgbufs::unsafe_msgbuf<>(64).capacity(), 64);
+  using msgbuf_type = flow::msgbufs::unsafe_msgbuf<>;
+  EXPECT_EQ(msgbuf_type(*msgbuf_type::refined_capacity_type::construct(128))
+                .capacity(),
+            128);
+  EXPECT_EQ(msgbuf_type(*msgbuf_type::refined_capacity_type::construct(64))
+                .capacity(),
+            64);
 }
 
 TEST_T(unsafe_msgbuf, minimal_capacity, flow::msgbufs::unsafe_msgbuf<>, 8);

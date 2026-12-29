@@ -24,8 +24,13 @@ TEST(spsc_msgbuf, size) {
 TEST(spsc_msgbuf, capacity) {
   EXPECT_EQ((flow::msgbufs::spsc_msgbuf<std::size_t, 128>().capacity()), 128);
   EXPECT_EQ((flow::msgbufs::spsc_msgbuf<std::size_t, 64>().capacity()), 64);
-  EXPECT_EQ(flow::msgbufs::spsc_msgbuf<>(128).capacity(), 128);
-  EXPECT_EQ(flow::msgbufs::spsc_msgbuf<>(64).capacity(), 64);
+  using msgbuf_type = flow::msgbufs::spsc_msgbuf<>;
+  EXPECT_EQ(msgbuf_type(*msgbuf_type::refined_capacity_type::construct(128))
+                .capacity(),
+            128);
+  EXPECT_EQ(msgbuf_type(*msgbuf_type::refined_capacity_type::construct(64))
+                .capacity(),
+            64);
 }
 
 TEST_T(spsc_msgbuf, minimal_capacity, flow::msgbufs::spsc_msgbuf<>, 8);

@@ -30,6 +30,13 @@ TEST(unbounded_spsc_queue, capacity) {
   EXPECT_EQ((flow::queues::unbounded_spsc_queue<std::string, std::size_t, 64>()
                  .chunk_capacity()),
             64);
+  using queue_type = flow::queues::unbounded_spsc_queue<std::string>;
+  EXPECT_EQ(queue_type(*queue_type::refined_capacity_type::construct(128))
+                .chunk_capacity(),
+            128);
+  EXPECT_EQ(queue_type(*queue_type::refined_capacity_type::construct(64))
+                .chunk_capacity(),
+            64);
 }
 
 TEST_T(unbounded_spsc_queue, minimal_capacity,
